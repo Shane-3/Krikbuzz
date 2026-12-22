@@ -6,12 +6,13 @@
     "node": ">=26"
   },
   "workspaces": [
-    "shared"
+    "shared",
+    "server"
   ],
   "scripts": {
     "dev": "node scripts/not-built.mjs dev M2",
     "db:up": "docker compose up -d",
-    "db:migrate": "node scripts/not-built.mjs db:migrate M2.1",
+    "db:migrate": "tsx --env-file=.env server/src/db/cli.ts",
     "test": "vitest run",
     "test:contract": "node scripts/not-built.mjs test:contract M1",
     "test:live-ws": "node scripts/not-built.mjs test:live-ws M3.1",

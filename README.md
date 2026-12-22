@@ -1,6 +1,20 @@
 # Krikbuzz Live
 
-A real-time cricket match centre. Setup, test logins and feature status will be added as each part is built.
+A real-time cricket match centre. Test logins and feature status will be added as each part is built.
+
+## Setup
+
+Needs Node 26 and Docker.
+
+```bash
+npm install
+cp .env.example .env      # local values only; they work with docker-compose.yml
+npm run db:up             # PostgreSQL on port 5433 and Redis on 6379, this machine only
+npm run db:migrate
+npm run check             # types, lint, unit and integration tests
+```
+
+Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
 
 ## AI usage log
 
@@ -12,3 +26,4 @@ A real-time cricket match centre. Setup, test logins and feature status will be 
 | 2026-12-23 | Folder structure | Found build output beside source, a duplicated test helper and a path in CLAUDE.md that did not match the code; moved files, updated links and ARCHITECTURE.md §3 | Asked for a tidy structure; chose to move the planning documents into `docs/` and to update CLAUDE.md to `shared/src/engine` |
 | 2026-12-23 | Cricket engine piece 3a (M2 rules) | Wrote the failing tests, then strike rotation, the crease check (gaps filled only by new batters), one bowler per over, no consecutive overs and a 4-over limit; moved the property test onto these rules; proved the strike tests fail on a planted bug | Approved the plan, including the catch and run out simplifications |
 | 2026-12-23 | Cricket engine piece 3b (M2 rules) | Wrote the failing tests, then free hit, possible wickets for each delivery, innings end (10 wickets, 20 overs, target) and three more impossible deliveries, with matching schema checks run on PostgreSQL 19; made half the property-test innings chases; proved the free hit test fails on a planted bug | Approved the plan; answered the explain-back on strike after a catch off the last ball |
+| 2026-12-23 | Server S1: migrations | Set up the server workspace, wrote failing integration tests, then the migration runner with an advisory lock, `001_init.sql` from Appendix A, `npm run db:migrate`, a test database with one schema per test, and repeatable schema check tests; proved the race test fails without the lock | Approved pg, @types/pg and tsx; the plan of five server slices |

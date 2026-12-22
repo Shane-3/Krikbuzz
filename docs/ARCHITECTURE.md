@@ -68,14 +68,15 @@ server/src/
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts, rateLimit.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
-  db/          pool.ts, migrations/
+  db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
+               advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
 web/src/       match/, chat/, ask/, auth/, ui/, live/useMatchStream.ts
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 
 Every workspace keeps configuration at its top and source in `src/`. Type-check output goes to `node_modules/.cache/tsc/`, never beside the source.
 
-**Where a test goes.** A unit test sits beside its code as `name.test.ts`, and a property test as `name.property.test.ts`. Helpers shared by tests live in `test-fixtures.ts` in the same folder. A test that needs a running server, database or browser goes in `tests/`.
+**Where a test goes.** A unit test sits beside its code as `name.test.ts`, and a property test as `name.property.test.ts`. Helpers shared by tests live in `test-fixtures.ts` in the same folder. A test that needs a running server, database or browser goes in `tests/`. Each database test gets its own empty schema in the `krikbuzz_test` database (`tests/integration/helpers/test-db.ts`), so tests never share tables and never touch development data.
 
 The cricket engine is pure: `applyBall(state, ball) -> state`. The scoreboard, scorecard, Ask and tests all use it. There is one definition of the score.
 

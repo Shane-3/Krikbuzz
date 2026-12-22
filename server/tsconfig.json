@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    // Type-check output goes out of sight, as in shared/.
+    "outDir": "../node_modules/.cache/tsc/server",
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/server.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [{ "path": "../shared" }]
+}

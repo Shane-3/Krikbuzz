@@ -60,7 +60,7 @@ Skills and plugins can run scripts on your computer. `superpowers` adds a hook a
 
 ```bash
 # design tokens, broken references and contrast
-npx @google/design.md lint DESIGN.md
+npx @google/design.md lint docs/DESIGN.md
 
 # generic design patterns; use the folder where the skill was installed
 node .claude/skills/avoid-ai-design/scripts/detect.mjs web/src

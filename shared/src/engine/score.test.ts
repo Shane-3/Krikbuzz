@@ -1,19 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Delivery } from "./types.js";
 import { applyBall, emptyInnings, formatOvers, isLegal, runRate, totalRuns } from "./score.js";
-
-function delivery(overrides: Partial<Delivery>): Delivery {
-  return {
-    batter: "Vettath",
-    nonStriker: "Pereira",
-    bowler: "Kolhe",
-    runs: { bat: 0, extras: 0 },
-    extraType: null,
-    byeType: null,
-    wicket: null,
-    ...overrides,
-  };
-}
+import { delivery } from "./test-fixtures.js";
 
 // The seven kinds of delivery from the extras table, with total and legality.
 const kinds: { name: string; d: Delivery; total: number; legal: boolean }[] = [

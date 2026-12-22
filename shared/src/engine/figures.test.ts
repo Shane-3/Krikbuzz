@@ -1,19 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Delivery } from "./types.js";
 import { applyBall, emptyInnings } from "./score.js";
-
-function delivery(overrides: Partial<Delivery>): Delivery {
-  return {
-    batter: "Vettath",
-    nonStriker: "Pereira",
-    bowler: "Kolhe",
-    runs: { bat: 0, extras: 0 },
-    extraType: null,
-    byeType: null,
-    wicket: null,
-    ...overrides,
-  };
-}
+import { delivery } from "./test-fixtures.js";
 
 // The faced and charged columns of the extras table, one row per kind of delivery.
 const kinds: {

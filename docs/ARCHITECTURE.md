@@ -52,7 +52,13 @@ Versions are those published on npm on 22 December 2026.
 ## 3. Code layout
 
 ```
-shared/        ball type, message types, Zod schemas, cricket engine
+docs/          PRD, requirements, architecture, design, skills
+scripts/       small helpers for npm scripts
+shared/src/
+  index.ts     the only public entry; other packages import from here
+  engine/      the cricket engine: types.ts, score.ts, figures.ts
+  util/        random.ts (seeded, so a match or a failing test can be replayed)
+  messages/, schemas/   ball and message types, Zod schemas (to come)
 server/src/
   http/        routes, auth, error handler
   match/       bowl.ts (the ball transaction), simulator.ts, leader.ts, retention.ts
@@ -64,6 +70,10 @@ server/src/
 web/src/       match/, chat/, ask/, auth/, ui/, live/useMatchStream.ts
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
+
+Every workspace keeps configuration at its top and source in `src/`. Type-check output goes to `node_modules/.cache/tsc/`, never beside the source.
+
+**Where a test goes.** A unit test sits beside its code as `name.test.ts`, and a property test as `name.property.test.ts`. Helpers shared by tests live in `test-fixtures.ts` in the same folder. A test that needs a running server, database or browser goes in `tests/`.
 
 The cricket engine is pure: `applyBall(state, ball) -> state`. The scoreboard, scorecard, Ask and tests all use it. There is one definition of the score.
 

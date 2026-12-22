@@ -2,7 +2,9 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    // Type-check output goes out of sight; other packages import the .ts source directly.
+    "outDir": "../node_modules/.cache/tsc/shared",
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/shared.tsbuildinfo"
   },
   "include": ["src"]
 }

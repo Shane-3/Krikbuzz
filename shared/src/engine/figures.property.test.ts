@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mulberry32, randomInt, type Random } from "../random.js";
+import { mulberry32, randomInt, type Random } from "../util/random.js";
 import type { Delivery, InningsState, WicketKind } from "./types.js";
 import { applyBall, emptyInnings } from "./score.js";
 

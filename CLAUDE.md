@@ -6,10 +6,11 @@ Krikbuzz Live is a real-time cricket match centre, built by Shane for a hiring c
 
 | Working on | Read |
 |---|---|
-| Anything | REQUIREMENTS.md: the IDs and the API contract |
-| Server, database, WebSocket, AI | ARCHITECTURE.md |
-| Anything a fan sees | DESIGN.md |
-| Choosing a skill or MCP | SKILLS.md |
+| Anything | docs/REQUIREMENTS.md: the IDs and the API contract |
+| Server, database, WebSocket, AI | docs/ARCHITECTURE.md |
+| Anything a fan sees | docs/DESIGN.md |
+| Choosing a skill or MCP | docs/SKILLS.md |
+| Why the product exists | docs/PRD.md |
 
 If code and a document disagree, stop and ask. Do not quietly change either one.
 
@@ -85,7 +86,7 @@ npm run check          # types, lint, tests; must pass before a commit
 **The ball**
 - Commit the ball to PostgreSQL before publishing it. Nothing slow goes between the two.
 - `seq` rises by exactly 1 and never resets, even when the demo loops.
-- Only `shared/engine` computes a score. Never compute runs, overs or rates anywhere else.
+- Only `shared/src/engine` computes a score. Never compute runs, overs or rates anywhere else.
 - The gap between demo balls must stay under 3 s, with no pause at an innings break.
 
 **Realtime**

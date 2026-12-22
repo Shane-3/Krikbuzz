@@ -1,0 +1,388 @@
+# Architecture
+
+The rule behind every choice: **the ball is stored first, sent second, and decorated third.** Storage makes it true, the hub makes it fast, and AI is never in the path of either.
+
+## 1. System
+
+```mermaid
+flowchart LR
+  subgraph Phone
+    UI[React app]
+    SW[Service worker: last scorecard]
+  end
+  UI -->|HTTPS /api| C[Caddy: TLS, gzip, load balancing]
+  UI <-->|WebSocket /ws| C
+  C --> A1
+  C --> A2
+  subgraph Droplet[One server, Docker Compose]
+    C
+    A1[app 1: API, hub, simulator if leader]
+    A2[app 2: API, hub, standby]
+    PG[(PostgreSQL)]
+    R[(Redis: pub/sub, rate limits)]
+  end
+  A1 --> PG
+  A2 --> PG
+  A1 <--> R
+  A2 <--> R
+  A1 -.->|after the ball is sent| G[Gemini]
+  A2 -.-> G
+```
+
+Each app container serves the built React files, the API and the WebSocket. One origin means no CORS, and the live link itself satisfies the contract.
+
+## 2. Stack
+
+Versions are those published on npm on 22 December 2026.
+
+| Part | Choice | Why | Not chosen |
+|---|---|---|---|
+| Language | TypeScript 7, Node 22 | The ball type is shared by server, client and tests | |
+| Web | React 19, Vite 8, React Router 8 | One live screen, so server rendering adds nothing | Next.js: its hosting model does not suit a process that must never stop |
+| Server state | TanStack Query for REST; one small reducer for the live match | Balls arrive as events, and an event log needs a reducer | Redux |
+| Styling | Tailwind 4 with tokens from DESIGN.md; shadcn/ui for accessible behaviour only | | Untouched shadcn styling |
+| Motion | CSS, plus `motion` for feed insertion | Three small movements in the product | GSAP: a second animation engine for the same three movements |
+| API | Express 5, Zod 4, Pino, Helmet | Known stack; validation at the edge | NestJS |
+| WebSocket | `ws` | The contract asks for a plain WebSocket with JSON messages | Socket.IO: uses its own protocol, so the tests could not connect |
+| Database | PostgreSQL with `pg` and plain SQL migrations | Correctness here depends on row locks; the SQL should be visible | An ORM would hide the part that matters |
+| Shared state | Redis with `ioredis` | Fan-out between instances; one rate limit for both | |
+| AI | Gemini: `gemini-decision-1` and `gemini-3.5-flash-lite` | Section 7 | One LLM call per ball |
+| Tests | Vitest, Supertest, Playwright | | |
+
+## 3. Code layout
+
+```
+shared/        ball type, message types, Zod schemas, cricket engine
+server/src/
+  http/        routes, auth, error handler
+  match/       bowl.ts (the ball transaction), simulator.ts, leader.ts, retention.ts
+  live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
+  play/        predictions.ts, leaderboard.ts
+  chat/        chat.ts, moderation.ts, rateLimit.ts
+  ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
+  db/          pool.ts, migrations/
+web/src/       match/, chat/, ask/, auth/, ui/, live/useMatchStream.ts
+tests/         contract/, integration/, e2e/, evals/, load/
+```
+
+The cricket engine is pure: `applyBall(state, ball) -> state`. The scoreboard, scorecard, Ask and tests all use it. There is one definition of the score.
+
+## 4. The life of a ball
+
+```mermaid
+sequenceDiagram
+  participant S as Simulator (leader)
+  participant DB as PostgreSQL
+  participant R as Redis
+  participant H as Hubs (both apps)
+  participant F as Fans
+  participant AI as Commentary
+  S->>DB: BEGIN, lock match row, insert ball, score over if ended, COMMIT
+  S->>R: publish ball
+  R->>H: ball
+  H->>F: ball (serialised once)
+  Note over S,F: target under 1 s
+  H-->>AI: leader only, after sending
+  AI-->>F: commentary with ballSeq
+```
+
+**Pace.** The simulator bowls every 2.5 s. The brief allows 3 s, and the difference absorbs timer drift. A simulated match averages 239 deliveries, about 10 minutes. There is no pause at the innings break or restart.
+
+**One simulator.** Both apps try `pg_try_advisory_lock` every second; the holder bowls. If it dies, its database session ends, the lock is released, and the other app takes over. A graceful stop releases the lock first. As a fence, the ball transaction updates the match only `WHERE last_seq = $expected`, so a stale leader cannot write.
+
+**Restart.** State is rebuilt by folding the stored balls of the current round. Nothing important lives only in memory.
+
+## 5. Realtime and replay
+
+### How a reconnecting fan gets missed balls
+
+The danger is a ball bowled *while* old balls are being read. Reading first and subscribing second loses it. So:
+
+1. Add the client to the hub in `joining` state. Live balls go into its private queue.
+2. Read every ball after `since`, from memory if possible, otherwise from PostgreSQL.
+3. Send them in order and remember the last `seq` sent.
+4. Send queued balls, skipping any `seq` already sent.
+5. Mark the client `live`.
+
+The browser keeps its own last `seq`. It ignores repeats, and if it ever sees a gap, it reconnects from the last good ball. Reconnects wait 0.5 s to 8 s with random spread, so a tower coming back does not bring everyone at once.
+
+### Lost messages between instances
+
+Redis pub/sub does not keep messages. Each hub therefore expects `last + 1`. If it receives a higher number it reads the missing balls from PostgreSQL first. It also checks `last_seq` every 500 ms, which covers a lost *latest* ball inside the 1 s target.
+
+### Protecting the hub
+
+- A ball is turned into JSON once, not once per client.
+- A client with more than 1 MB waiting is closed; it can return and replay.
+- Ping every 30 s; two missed pongs close the connection.
+- The limit per IP is 300 connections, because the official test opens 50 from one address.
+
+### Retention
+
+34,560 balls a day would make `since=0` enormous. The last 6 rounds are kept, about 1,400 balls or one hour. Older rounds keep their final scorecard in `rounds`. A fan away for longer gets `reset` and then every retained ball.
+
+## 6. Data model
+
+```mermaid
+erDiagram
+  matches ||--o{ rounds : loops
+  matches ||--o{ balls : has
+  balls ||--o| commentary : described_by
+  users ||--o{ predictions : makes
+  matches ||--o{ predictions : on
+  users ||--o{ chat_messages : writes
+  matches ||--o{ chat_messages : in
+  rounds ||--o{ innings_summaries : has
+```
+
+| Table | Key | Rule the database enforces |
+|---|---|---|
+| `users` | `id`; unique `lower(email)` | role is `fan` or `admin` |
+| `matches` | `id` | position of play: `round, innings, over_no, last_seq` |
+| `rounds` | `(match_id, round)` | result and final scorecard |
+| `balls` | `(match_id, seq)` | no two deliveries in one slot; `legal` must agree with `extra_type` |
+| `commentary` | `(match_id, seq)` | one line per ball; `source` is `live`, `bank` or `template` |
+| `predictions` | unique `(user_id, match_id, round, innings, over_no)` | no double predictions |
+| `chat_messages` | `id` | 1 to 280 characters |
+| `innings_summaries` | `(match_id, round, innings)` | exactly 3 highlights |
+| `ai_usage` | `(day, purpose)` | daily call counts |
+
+The full schema is in Appendix A.
+
+### Why a prediction cannot sneak in
+
+The ball that starts an over updates the `matches` row. A prediction takes a shared lock on the same row and checks the position of play in the same statement:
+
+```sql
+INSERT INTO predictions (user_id, match_id, round, innings, over_no, bucket)
+SELECT $1, m.id, m.round, $3, $4, $5
+FROM matches m
+WHERE m.id = $2 AND m.status = 'live'
+  AND ($3::smallint, $4::smallint) > (m.innings, m.over_no)
+FOR SHARE OF m
+RETURNING id;
+```
+
+If the over is starting at that moment, the insert waits, checks again after the ball commits, and inserts nothing. The API then answers 409. No clocks are compared.
+
+## 7. AI
+
+### The quota problem
+
+One line per ball is 34,560 lines a day. Published free limits are far below that:
+
+| Model | Free limit found | Used for |
+|---|---|---|
+| Groq text models | 100 requests a day in the current docs table | Not used |
+| `gemini-3.5-flash-lite` | about 500 a day, 10 to 15 a minute (third-party figure) | Writing text |
+| `gemini-decision-1` | 10,000 a day, 200 a minute (third-party reports) | Moderation, understanding questions |
+
+Check the real figures for your own project in AI Studio before relying on them. Limits live in environment variables, not in code.
+
+### Commentary
+
+1. **Bank.** Before release, the LLM writes a large set of lines for each kind of delivery (outcome, shot, zone, phase), with named slots such as `{batter}`. Shane reviews them, and they are committed. At runtime the ball's own data selects a line and fills the slots. This is instant and works offline.
+2. **Live.** For wickets, fours, sixes and over ends, when at least one fan is connected and budget remains, the LLM gets that ball's data and 4 seconds. If the result passes the grounding check it is used; otherwise the bank line is.
+3. **Template.** A plain sentence, if both fail.
+
+Each line stores its `source`, and the README states this openly. With a paid key, `COMMENTARY_LIVE=all` asks the LLM for every ball.
+
+### How the AI is stopped from inventing numbers
+
+**Ask the match.** `gemini-decision-1` cannot write text; it only chooses from options we give it. In one request it picks the intent (about 16, plus `unsupported`) and the player (22, plus `none`). Then our code computes the answer from stored balls and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Common questions are matched by rules first, which also covers an outage. Low confidence means a refusal that lists what can be asked.
+
+**Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. One failure discards the text.
+
+### Moderation
+
+Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log.
+
+Free-tier text may be used by Google to improve its products. Only the message text is sent, and the chat box says that messages are checked by AI.
+
+## 8. Security
+
+- argon2id passwords; JWT signed with HS256 from a 32 byte secret; role read from the database for admin calls.
+- The WebSocket carries public data only, so no token is ever put in its address.
+- Zod on every input, parameters in every query, React escaping, Helmet CSP, 10 KB bodies.
+- The admin test login is public in the README, so the admin role is weak on purpose: it can bowl up to 6 balls at a time, 30 a minute, and cannot stop or edit a match or see user data. Because it can influence an over, admin accounts do not appear on the leaderboard.
+- PostgreSQL and Redis have no public port. SSH uses keys only.
+
+## 9. Deployment
+
+**Choice: one 2 GB DigitalOcean server in Bangalore, with Docker Compose.** It costs $12 a month at list price and is paid from the $200 GitHub Student Pack credit, which is for new DigitalOcean accounts and needs a card or PayPal on file.
+
+The usual free tiers were checked against this workload and do not hold until 31 January:
+
+| Option | Why it fails here |
+|---|---|
+| Render free web service | Sleeps after 15 minutes without inbound traffic; one instance only; heavy outbound database traffic can cause suspension |
+| Render free PostgreSQL | Expires 30 days after creation, about 21 January |
+| Neon free | 100 CU-hours a month is about 400 hours at the smallest size. A ball every 2.5 s never lets it sleep, so it stops around 17 January |
+| Serverless functions | The simulator and hub need a process that does not end |
+
+**Fallback, if the credit is not available:** a Render paid web service ($7) and paid PostgreSQL ($6), about $13 a month. This runs one app instance, and G1 is then shown with Docker Compose locally.
+
+Release: GitHub Actions runs the tests, builds an image and pushes it; the server pulls it and restarts app 1, then app 2. Fans reconnect and replay, so a release loses no balls.
+
+Unattended until 31 January: `restart: unless-stopped`, health checks, log rotation, nightly `pg_dump`, an outside uptime monitor, and a billing alert.
+
+## 10. What breaks first at 100,000 fans
+
+Measured with a bare `ws` server on a 2-core machine, 0.5 KB messages, clients on the same machine:
+
+| Clients on one process | Slowest delivery | Event loop blocked per message |
+|---|---|---|
+| 50 | 3 ms | 2 ms |
+| 1,000 | 35 ms | 33 ms |
+| 5,000 | 99 ms | 74 ms |
+
+These exclude real networks and TLS, so treat them as a best case.
+
+1. **Chat breaks first.** A ball goes out every 2.5 s, but chat grows with the crowd. At 5,000 fans on one process, 14 chat messages a second would use the whole event loop. Fix: send chat in batches every 500 ms, sample it when it is fast, and split fans into rooms.
+2. **Then ball fan-out on one process.** At about 15 microseconds a send, 100,000 clients take about 1.5 s, past the 1 s target. Fix: 20 or more hub processes at about 5,000 each, on separate machines behind a load balancer, all reading from Redis. The code already works this way with two.
+3. **Then the reconnect storm.** 100,000 fans returning together would flood the database. The in-memory ball list and spread-out retries absorb most of it; a CDN can cache finished ranges of balls.
+4. **Then outbound bandwidth**: about 24 MB a second for balls alone at 0.6 KB each. Fix: shorter messages, or a managed push network.
+
+PostgreSQL is not on this list: it handles one small write every 2.5 s however many fans watch.
+
+## 11. Trade-offs
+
+| Decision | Gain | Cost |
+|---|---|---|
+| Store before sending | A fan never sees a ball that did not happen | If PostgreSQL stops, the feed stops |
+| One server | Cheap, simple, 2 instances for real | One machine failing stops everything |
+| Commentary bank with live key moments | Every ball covered, no quota failure | Lines repeat over a long session |
+| Ask uses fixed intents | Cannot invent a number | Unusual questions are refused |
+| Redis pub/sub with database repair | Simple and fast | Needs the gap check; Redis Streams would not |
+| Token in `localStorage` | Matches the Bearer contract | Exposed if script injection happened; CSP and escaping reduce the risk |
+| 6 rounds retained | Replay stays small | No ball-by-ball history beyond an hour |
+
+## 12. What was tested before writing this
+
+On PostgreSQL 19 with the schema below: a prediction made while the over was starting waited, then inserted 0 rows; the next over inserted 1; a duplicate failed with code 23505; the standby took the advisory lock after the leader's session closed. A ball transaction averaged 0.85 ms locally, and a ball with its indexes took 327 bytes. In 20,000 simulated matches, overs landed 32% in `0-5`, 44% in `6-10` and 24% in `11+`, so no single bucket always wins.
+
+## Sources
+
+Checked 22 December 2026.
+[Render free limits](https://render.com/docs/free),
+[Render pricing](https://render.com/pricing),
+[Neon free plan](https://neon.com/faqs/managed-postgres-services-pay-active-compute),
+[Groq limits](https://console.groq.com/docs/rate-limits),
+[Gemini limits](https://ai.google.dev/gemini-api/docs/rate-limits),
+[Flash-Lite free tier, third party](https://www.scriptbyai.com/gemini-api-free-tier-limits/),
+[Decisions API](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions),
+[Decisions API from Node, third party](https://flaviocopes.com/gemini-decisions-api/),
+[DigitalOcean student credit](https://digitalocean.com/github-students),
+[Droplet pricing](https://docs.digitalocean.com/products/droplets/details/pricing/)
+
+## Appendix A: schema
+
+```sql
+CREATE TABLE users (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email         text NOT NULL,
+  name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  password_hash text NOT NULL,
+  role          text NOT NULL DEFAULT 'fan' CHECK (role IN ('fan','admin')),
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX users_email_key ON users (lower(email));
+
+CREATE TABLE matches (
+  id        text PRIMARY KEY,
+  home      text NOT NULL,
+  away      text NOT NULL,
+  status    text NOT NULL CHECK (status IN ('live','completed')),
+  round     int      NOT NULL DEFAULT 1,
+  innings   smallint NOT NULL DEFAULT 1 CHECK (innings IN (1,2)),
+  over_no   smallint NOT NULL DEFAULT -1 CHECK (over_no BETWEEN -1 AND 19),
+  last_seq  bigint   NOT NULL DEFAULT 0
+);
+
+CREATE TABLE rounds (
+  match_id   text NOT NULL REFERENCES matches(id),
+  round      int  NOT NULL,
+  result     text,
+  scorecard  jsonb,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at   timestamptz,
+  PRIMARY KEY (match_id, round)
+);
+
+CREATE TABLE balls (
+  match_id    text     NOT NULL REFERENCES matches(id),
+  seq         bigint   NOT NULL,
+  round       int      NOT NULL,
+  innings     smallint NOT NULL,
+  over_no     smallint NOT NULL CHECK (over_no BETWEEN 0 AND 19),
+  delivery    smallint NOT NULL,
+  legal       boolean  NOT NULL,
+  batter      text NOT NULL,
+  non_striker text NOT NULL,
+  bowler      text NOT NULL,
+  runs_bat    smallint NOT NULL CHECK (runs_bat BETWEEN 0 AND 6),
+  runs_extra  smallint NOT NULL CHECK (runs_extra BETWEEN 0 AND 7),
+  extra_type  text CHECK (extra_type IN ('wide','no_ball','bye','leg_bye')),
+  wicket_kind text CHECK (wicket_kind IN ('bowled','caught','lbw','run_out','stumped')),
+  player_out  text,
+  fielder     text,
+  shot        text,
+  zone        text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, seq),
+  UNIQUE (match_id, round, innings, over_no, delivery),
+  CHECK (legal = (extra_type IS NULL OR extra_type IN ('bye','leg_bye'))),
+  CHECK ((wicket_kind IS NULL) = (player_out IS NULL))
+);
+
+CREATE TABLE commentary (
+  match_id text   NOT NULL,
+  seq      bigint NOT NULL,
+  text     text   NOT NULL,
+  source   text   NOT NULL CHECK (source IN ('live','bank','template')),
+  PRIMARY KEY (match_id, seq),
+  FOREIGN KEY (match_id, seq) REFERENCES balls ON DELETE CASCADE
+);
+
+CREATE TABLE predictions (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    uuid     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  match_id   text     NOT NULL REFERENCES matches(id),
+  round      int      NOT NULL,
+  innings    smallint NOT NULL,
+  over_no    smallint NOT NULL,
+  bucket     text     NOT NULL CHECK (bucket IN ('0-5','6-10','11+')),
+  status     text     NOT NULL DEFAULT 'open' CHECK (status IN ('open','scored','void')),
+  points     smallint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, match_id, round, innings, over_no)
+);
+CREATE INDEX predictions_over ON predictions (match_id, round, innings, over_no);
+
+CREATE TABLE chat_messages (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  match_id   text NOT NULL REFERENCES matches(id),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text       text NOT NULL CHECK (char_length(text) BETWEEN 1 AND 280),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX chat_recent ON chat_messages (match_id, id DESC);
+
+CREATE TABLE innings_summaries (
+  match_id   text NOT NULL,
+  round      int  NOT NULL,
+  innings    smallint NOT NULL,
+  summary    text NOT NULL,
+  highlights text[] NOT NULL CHECK (cardinality(highlights) = 3),
+  source     text NOT NULL CHECK (source IN ('live','template')),
+  PRIMARY KEY (match_id, round, innings),
+  FOREIGN KEY (match_id, round) REFERENCES rounds ON DELETE CASCADE
+);
+
+CREATE TABLE ai_usage (
+  day     date NOT NULL,
+  purpose text NOT NULL,
+  calls   int  NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, purpose)
+);
+```

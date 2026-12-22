@@ -52,8 +52,23 @@ export interface Extras {
   legByes: number;
 }
 
-/** The team's position in an innings. Strike and innings end arrive in piece 3. */
+/** Who is at each end. null is a gap left by a wicket, which only a new batter can fill. */
+export interface Crease {
+  striker: string | null;
+  nonStriker: string | null;
+}
+
+export interface Bowling {
+  /** The bowler of the over in progress; null between overs. */
+  current: string | null;
+  /** The bowler of the last completed over, who cannot bowl the next one. */
+  previous: string | null;
+}
+
+/** The team's position in an innings. Free hit and innings end arrive in piece 3b. */
 export interface InningsState {
+  crease: Crease;
+  bowling: Bowling;
   runs: number;
   wickets: number;
   legalBalls: number;

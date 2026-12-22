@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32, randomInt, type Random } from "../util/random.js";
+import { canBowlNextOver } from "./bowling.js";
 import type { Delivery, InningsState, WicketKind } from "./types.js";
 import { applyBall, emptyInnings } from "./score.js";
 
 const BATTERS = ["Vettath", "Pereira", "Rao", "Kolhe", "Dsouza", "Iyer", "Menon", "Gill", "Nair", "Bose", "Sen"];
-const BOWLERS = ["Arora", "Bhat", "Chari", "Desai", "Engineer"];
+// Six bowlers: with five, random choices can leave only last over's bowler with overs left.
+const BOWLERS = ["Arora", "Bhat", "Chari", "Desai", "Engineer", "Fernandes"];
 const WICKETS: WicketKind[] = ["bowled", "caught", "lbw", "run_out", "stumped"];
 
 function pick<T>(rand: Random, items: readonly T[]): T {
@@ -13,12 +15,14 @@ function pick<T>(rand: Random, items: readonly T[]): T {
   return item;
 }
 
-/** Any delivery the engine accepts. Strike rules come in piece 3, so any two batters not yet out are picked. */
+/** Any delivery the engine accepts: the batters at the crease, new batters in any gap, and a bowler allowed to bowl. */
 function randomDelivery(rand: Random, state: InningsState): Delivery {
-  const notOut = BATTERS.filter((name) => (state.batters[name]?.out ?? null) === null);
-  const batter = pick(rand, notOut);
-  const nonStriker = pick(rand, notOut.filter((name) => name !== batter));
-  const base = { batter, nonStriker, bowler: pick(rand, BOWLERS), byeType: null, wicket: null };
+  const newBatters = BATTERS.filter((name) => !Object.hasOwn(state.batters, name));
+  const batter = state.crease.striker ?? newBatters.shift();
+  const nonStriker = state.crease.nonStriker ?? newBatters.shift();
+  if (batter === undefined || nonStriker === undefined) throw new Error("no batters left");
+  const bowler = state.bowling.current ?? pick(rand, BOWLERS.filter((name) => canBowlNextOver(state, name)));
+  const base = { batter, nonStriker, bowler, byeType: null, wicket: null };
   const wicket =
     rand() < 0.05
       ? (() => {

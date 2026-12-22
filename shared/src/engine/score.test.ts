@@ -82,7 +82,8 @@ describe("overs count legal balls only (M2.4)", () => {
     let state = emptyInnings();
     state = applyBall(state, delivery({ runs: { bat: 0, extras: 1 }, extraType: "wide" }));
     state = applyBall(state, delivery({ runs: { bat: 1, extras: 1 }, extraType: "no_ball" }));
-    state = applyBall(state, delivery({ runs: { bat: 0, extras: 0 } }));
+    // They ran 1 off the no-ball, so Pereira is now on strike.
+    state = applyBall(state, delivery({ batter: "Pereira", nonStriker: "Vettath" }));
     expect(formatOvers(state.legalBalls)).toBe("0.1");
     expect(state.runs).toBe(3);
   });

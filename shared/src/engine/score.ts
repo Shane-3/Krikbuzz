@@ -1,8 +1,13 @@
+import { assertBowler, nextBowling } from "./bowling.js";
+import { assertCrease, nextCrease } from "./crease.js";
 import { updateBatters, updateBowlers, updateExtras } from "./figures.js";
+import { BALLS_PER_OVER } from "./rules.js";
 import type { Delivery, InningsState } from "./types.js";
 
 export function emptyInnings(): InningsState {
   return {
+    crease: { striker: null, nonStriker: null },
+    bowling: { current: null, previous: null },
     runs: 0,
     wickets: 0,
     legalBalls: 0,
@@ -24,12 +29,18 @@ export function totalRuns(d: Delivery): number {
 
 export function applyBall(state: InningsState, d: Delivery): InningsState {
   assertPossible(d);
-  assertAtCrease(state, d);
+  assertCrease(state, d);
+  assertBowler(state, d);
+
   const legal = isLegal(d);
+  const legalBalls = state.legalBalls + (legal ? 1 : 0);
+  const overEnded = legal && legalBalls % BALLS_PER_OVER === 0;
   return {
+    crease: nextCrease(d, overEnded),
+    bowling: nextBowling(state, d, overEnded),
     runs: state.runs + totalRuns(d),
     wickets: state.wickets + (d.wicket === null ? 0 : 1),
-    legalBalls: state.legalBalls + (legal ? 1 : 0),
+    legalBalls,
     batters: updateBatters(state.batters, d),
     bowlers: updateBowlers(state.bowlers, d, legal),
     extras: updateExtras(state.extras, d),
@@ -38,7 +49,7 @@ export function applyBall(state: InningsState, d: Delivery): InningsState {
 
 /** Overs count legal balls only: 87 legal balls is "14.3" (M2.4). */
 export function formatOvers(legalBalls: number): string {
-  return `${String(Math.floor(legalBalls / 6))}.${String(legalBalls % 6)}`;
+  return `${String(Math.floor(legalBalls / BALLS_PER_OVER))}.${String(legalBalls % BALLS_PER_OVER)}`;
 }
 
 /** Runs x 6 / legal balls, to 2 decimal places; 0 before the first legal ball (M2.5). */
@@ -75,11 +86,8 @@ function assertPossible(d: Delivery): void {
   if (d.wicket !== null && d.wicket.playerOut !== d.batter && d.wicket.playerOut !== d.nonStriker) {
     throw new Error("only a batter at the crease can be out");
   }
-}
-
-function assertAtCrease(state: InningsState, d: Delivery): void {
-  for (const name of [d.batter, d.nonStriker]) {
-    if ((state.batters[name]?.out ?? null) !== null) throw new Error(`${name} is already out`);
+  if (d.wicket !== null && d.wicket.kind !== "run_out" && d.wicket.playerOut !== d.batter) {
+    throw new Error(`only the striker can be out ${d.wicket.kind}`);
   }
 }
 

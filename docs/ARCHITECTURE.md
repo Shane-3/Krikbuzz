@@ -56,7 +56,8 @@ docs/          PRD, requirements, architecture, design, skills
 scripts/       small helpers for npm scripts
 shared/src/
   index.ts     the only public entry; other packages import from here
-  engine/      the cricket engine: types.ts, score.ts, figures.ts
+  engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike),
+               bowling.ts (bowler limits), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   messages/, schemas/   ball and message types, Zod schemas (to come)
 server/src/

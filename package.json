@@ -1,0 +1,32 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "shared"
+  ],
+  "scripts": {
+    "dev": "node scripts/not-built.mjs dev M2",
+    "db:up": "docker compose up -d",
+    "db:migrate": "node scripts/not-built.mjs db:migrate M2.1",
+    "test": "vitest run",
+    "test:contract": "node scripts/not-built.mjs test:contract M1",
+    "test:live-ws": "node scripts/not-built.mjs test:live-ws M3.1",
+    "test:e2e": "node scripts/not-built.mjs test:e2e M7",
+    "eval": "node scripts/not-built.mjs eval M5.4",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

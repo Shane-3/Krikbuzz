@@ -37,7 +37,7 @@ Versions are those published on npm on 22 December 2026.
 
 | Part | Choice | Why | Not chosen |
 |---|---|---|---|
-| Language | TypeScript 7, Node 22 | The ball type is shared by server, client and tests | |
+| Language | TypeScript 6.0, Node 26 | The ball type is shared by server, client and tests. Node 26 runs both on this machine and on the server | TypeScript 7: typescript-eslint supports only versions below 6.1, and its `no-floating-promises` rule catches a ball published before its commit finishes |
 | Web | React 19, Vite 8, React Router 8 | One live screen, so server rendering adds nothing | Next.js: its hosting model does not suit a process that must never stop |
 | Server state | TanStack Query for REST; one small reducer for the live match | Balls arrive as events, and an event log needs a reducer | Redux |
 | Styling | Tailwind 4 with tokens from DESIGN.md; shadcn/ui for accessible behaviour only | | Untouched shadcn styling |

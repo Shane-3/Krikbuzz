@@ -33,7 +33,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
   "type": "ball", "seq": 1482, "matchId": "demo", "round": 7,
   "innings": 2, "over": 12, "ball": 3, "legal": true,
   "batter": "...", "nonStriker": "...", "bowler": "...",
-  "runs": { "bat": 4, "extras": 0, "total": 4 }, "extraType": null,
+  "runs": { "bat": 4, "extras": 0, "total": 4 }, "extraType": null, "byeType": null,
   "wicket": null, "shot": "drive", "zone": "cover",
   "score": { "runs": 96, "wickets": 3, "overs": "12.3", "runRate": 7.68, "target": 167 },
   "ts": "2026-12-24T14:02:11.482Z"
@@ -41,6 +41,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 ```
 
 - `GET .../balls` returns the same objects.
+- `extraType` is `wide`, `no_ball`, `bye`, `leg_bye` or `null`. `byeType` is `bye` or `leg_bye` only on a no-ball whose runs were not hit, and `null` on every other ball.
 - Only `ball` messages carry `seq`. Other messages that point at a ball use `ballSeq`, so no client can mistake them for a delivery.
 - Other types: `hello`, `reset`, `commentary`, `chat`, `leaderboard`, `prediction_result`, `summary`, `round_end`.
 
@@ -56,6 +57,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | An innings ends before a predicted over starts | The prediction is void: 0 points, shown as "not bowled" |
 | `demo` loops, but predictions are "one per over" | Each loop is a `round`. Uniqueness includes the round |
 | Leaderboard period | All rounds by default; `?round=current` for this match |
+| Byes or leg byes off a no-ball | `extraType` is `no_ball`, `byeType` says which. The bowler is charged the 1 no-ball run only |
+| Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |
 | `since` older than retained balls | REST returns all retained balls plus `"truncated": true`; WebSocket sends `reset` first |
 
 ## 2. Mandatory

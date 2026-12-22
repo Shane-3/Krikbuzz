@@ -198,6 +198,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 | 6 | Batting colour fill, heavier ring, `6` |
 | Wicket | Leather fill, `W` |
 | Wide, no-ball, bye, leg bye | Dashed outline, `wd`, `nb`, `b`, `lb` with runs |
+| Byes or leg byes off a no-ball | Dashed outline, `nb`, with `2b` or `2lb` beneath |
 
 **Prediction column** states: open (three bands, "Locks in 3 balls"), picked (chosen band outlined 3 px, "Your pick: 6-10"), locked (narrow, bar growing), scored (`+10`, `+3` or `0` under the bar), not bowled. Signed out, tapping a band opens sign in and then keeps the pick if the over is still open.
 

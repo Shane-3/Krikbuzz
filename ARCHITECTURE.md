@@ -140,7 +140,7 @@ erDiagram
 | `users` | `id`; unique `lower(email)` | role is `fan` or `admin` |
 | `matches` | `id` | position of play: `round, innings, over_no, last_seq` |
 | `rounds` | `(match_id, round)` | result and final scorecard |
-| `balls` | `(match_id, seq)` | no two deliveries in one slot; `legal` must agree with `extra_type` |
+| `balls` | `(match_id, seq)` | no two deliveries in one slot; `legal` must agree with `extra_type`; `bye_type` only on a no-ball, and extras that fit their type |
 | `commentary` | `(match_id, seq)` | one line per ball; `source` is `live`, `bank` or `template` |
 | `predictions` | unique `(user_id, match_id, round, innings, over_no)` | no double predictions |
 | `chat_messages` | `id` | 1 to 280 characters |
@@ -323,6 +323,7 @@ CREATE TABLE balls (
   runs_bat    smallint NOT NULL CHECK (runs_bat BETWEEN 0 AND 6),
   runs_extra  smallint NOT NULL CHECK (runs_extra BETWEEN 0 AND 7),
   extra_type  text CHECK (extra_type IN ('wide','no_ball','bye','leg_bye')),
+  bye_type    text CHECK (bye_type IN ('bye','leg_bye')),
   wicket_kind text CHECK (wicket_kind IN ('bowled','caught','lbw','run_out','stumped')),
   player_out  text,
   fielder     text,
@@ -332,6 +333,13 @@ CREATE TABLE balls (
   PRIMARY KEY (match_id, seq),
   UNIQUE (match_id, round, innings, over_no, delivery),
   CHECK (legal = (extra_type IS NULL OR extra_type IN ('bye','leg_bye'))),
+  -- bye_type marks byes or leg byes run off a no-ball, so nothing was hit.
+  -- IS NOT NULL is needed: NULL = 'no_ball' is NULL, and a CHECK lets NULL pass.
+  CHECK (bye_type IS NULL OR (extra_type IS NOT NULL AND extra_type = 'no_ball' AND runs_bat = 0)),
+  -- only a hit scores bat runs; a wide or no-ball always gives at least 1 extra
+  CHECK (extra_type IS NULL OR extra_type = 'no_ball' OR runs_bat = 0),
+  CHECK (extra_type IS NOT NULL OR runs_extra = 0),
+  CHECK (extra_type NOT IN ('wide','no_ball') OR runs_extra >= 1),
   CHECK ((wicket_kind IS NULL) = (player_out IS NULL))
 );
 

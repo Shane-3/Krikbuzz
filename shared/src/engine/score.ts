@@ -1,7 +1,15 @@
+import { updateBatters, updateBowlers, updateExtras } from "./figures.js";
 import type { Delivery, InningsState } from "./types.js";
 
 export function emptyInnings(): InningsState {
-  return { runs: 0, wickets: 0, legalBalls: 0 };
+  return {
+    runs: 0,
+    wickets: 0,
+    legalBalls: 0,
+    batters: {},
+    bowlers: {},
+    extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+  };
 }
 
 /** Wides and no-balls are bowled again, so they are not legal balls (M2.3). */
@@ -16,10 +24,15 @@ export function totalRuns(d: Delivery): number {
 
 export function applyBall(state: InningsState, d: Delivery): InningsState {
   assertPossible(d);
+  assertAtCrease(state, d);
+  const legal = isLegal(d);
   return {
     runs: state.runs + totalRuns(d),
     wickets: state.wickets + (d.wicket === null ? 0 : 1),
-    legalBalls: state.legalBalls + (isLegal(d) ? 1 : 0),
+    legalBalls: state.legalBalls + (legal ? 1 : 0),
+    batters: updateBatters(state.batters, d),
+    bowlers: updateBowlers(state.bowlers, d, legal),
+    extras: updateExtras(state.extras, d),
   };
 }
 
@@ -52,6 +65,21 @@ function assertPossible(d: Delivery): void {
   }
   if ((d.extraType === "wide" || d.extraType === "no_ball") && extras < 1) {
     throw new Error(`a ${d.extraType} gives at least 1 extra`);
+  }
+  if (d.extraType === "no_ball" && d.byeType === null && extras !== 1) {
+    throw new Error("a no-ball without byes has exactly 1 extra");
+  }
+  if (d.batter === d.nonStriker) {
+    throw new Error("the batter and non-striker must be different players");
+  }
+  if (d.wicket !== null && d.wicket.playerOut !== d.batter && d.wicket.playerOut !== d.nonStriker) {
+    throw new Error("only a batter at the crease can be out");
+  }
+}
+
+function assertAtCrease(state: InningsState, d: Delivery): void {
+  for (const name of [d.batter, d.nonStriker]) {
+    if ((state.batters[name]?.out ?? null) !== null) throw new Error(`${name} is already out`);
   }
 }
 

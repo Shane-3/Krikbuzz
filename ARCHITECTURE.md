@@ -340,6 +340,8 @@ CREATE TABLE balls (
   CHECK (extra_type IS NULL OR extra_type = 'no_ball' OR runs_bat = 0),
   CHECK (extra_type IS NOT NULL OR runs_extra = 0),
   CHECK (extra_type NOT IN ('wide','no_ball') OR runs_extra >= 1),
+  -- a no-ball without byes has exactly its 1 penalty run as extras
+  CHECK (extra_type IS DISTINCT FROM 'no_ball' OR bye_type IS NOT NULL OR runs_extra = 1),
   CHECK ((wicket_kind IS NULL) = (player_out IS NULL))
 );
 

@@ -22,9 +22,43 @@ export interface Delivery {
   wicket: Wicket | null;
 }
 
-/** The team's position in an innings. Figures and strike arrive in pieces 2 and 3. */
+export interface Dismissal {
+  kind: WicketKind;
+  /** null for a run out, which is not the bowler's wicket. */
+  bowler: string | null;
+  fielder: string | null;
+}
+
+export interface BatterFigures {
+  runs: number;
+  /** Balls faced: every delivery except a wide. */
+  balls: number;
+  fours: number;
+  sixes: number;
+  out: Dismissal | null;
+}
+
+export interface BowlerFigures {
+  legalBalls: number;
+  /** Bat runs, all wide runs and the 1 no-ball run. Never byes or leg byes. */
+  runs: number;
+  wickets: number;
+}
+
+export interface Extras {
+  wides: number;
+  noBalls: number;
+  byes: number;
+  legByes: number;
+}
+
+/** The team's position in an innings. Strike and innings end arrive in piece 3. */
 export interface InningsState {
   runs: number;
   wickets: number;
   legalBalls: number;
+  /** Keyed by name, in the order the batters came in. */
+  batters: Record<string, BatterFigures>;
+  bowlers: Record<string, BowlerFigures>;
+  extras: Extras;
 }

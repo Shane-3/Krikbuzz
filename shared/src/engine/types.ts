@@ -65,8 +65,12 @@ export interface Bowling {
   previous: string | null;
 }
 
-/** The team's position in an innings. Free hit and innings end arrive in piece 3b. */
+/** The team's position in an innings. */
 export interface InningsState {
+  /** Runs needed to win in the second innings; null in the first. */
+  target: number | null;
+  /** The next delivery is a free hit, after a no-ball. */
+  freeHit: boolean;
   crease: Crease;
   bowling: Bowling;
   runs: number;

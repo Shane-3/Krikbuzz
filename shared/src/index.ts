@@ -4,4 +4,6 @@ export * from "./engine/score.js";
 export * from "./engine/figures.js";
 export * from "./engine/crease.js";
 export * from "./engine/bowling.js";
+export * from "./engine/wickets.js";
+export * from "./engine/innings.js";
 export * from "./util/random.js";

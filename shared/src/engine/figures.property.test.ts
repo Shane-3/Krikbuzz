@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32, randomInt, type Random } from "../util/random.js";
 import { canBowlNextOver } from "./bowling.js";
-import type { Delivery, InningsState, WicketKind } from "./types.js";
+import { inningsEnd } from "./innings.js";
 import { applyBall, emptyInnings } from "./score.js";
+import type { Delivery, InningsState } from "./types.js";
+import { possibleWickets } from "./wickets.js";
 
 const BATTERS = ["Vettath", "Pereira", "Rao", "Kolhe", "Dsouza", "Iyer", "Menon", "Gill", "Nair", "Bose", "Sen"];
 // Six bowlers: with five, random choices can leave only last over's bowler with overs left.
 const BOWLERS = ["Arora", "Bhat", "Chari", "Desai", "Engineer", "Fernandes"];
-const WICKETS: WicketKind[] = ["bowled", "caught", "lbw", "run_out", "stumped"];
 
 function pick<T>(rand: Random, items: readonly T[]): T {
   const item = items[randomInt(rand, 0, items.length - 1)];
@@ -22,34 +23,37 @@ function randomDelivery(rand: Random, state: InningsState): Delivery {
   const nonStriker = state.crease.nonStriker ?? newBatters.shift();
   if (batter === undefined || nonStriker === undefined) throw new Error("no batters left");
   const bowler = state.bowling.current ?? pick(rand, BOWLERS.filter((name) => canBowlNextOver(state, name)));
-  const base = { batter, nonStriker, bowler, byeType: null, wicket: null };
-  const wicket =
-    rand() < 0.05
-      ? (() => {
-          const kind = pick(rand, WICKETS);
-          return { kind, playerOut: kind === "run_out" ? pick(rand, [batter, nonStriker]) : batter, fielder: null };
-        })()
-      : null;
+  const d = randomRuns(rand, { batter, nonStriker, bowler, byeType: null, wicket: null });
+  if (rand() >= 0.05) return d;
 
+  // Only a wicket the engine allows on this delivery: the same list the simulator will use.
+  const kind = pick(rand, possibleWickets(state.freeHit, d));
+  const playerOut = kind === "run_out" ? pick(rand, [batter, nonStriker]) : batter;
+  return { ...d, wicket: { kind, playerOut, fielder: null } };
+}
+
+type Base = Pick<Delivery, "batter" | "nonStriker" | "bowler" | "byeType" | "wicket">;
+
+/** One of the seven kinds of delivery, with random runs and no wicket. */
+function randomRuns(rand: Random, base: Base): Delivery {
   switch (randomInt(rand, 0, 6)) {
     case 0:
-      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 4) }, extraType: "bye", wicket };
+      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 4) }, extraType: "bye" };
     case 1:
-      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 4) }, extraType: "leg_bye", wicket };
+      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 4) }, extraType: "leg_bye" };
     case 2:
-      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 5) }, extraType: "wide", wicket };
+      return { ...base, runs: { bat: 0, extras: randomInt(rand, 1, 5) }, extraType: "wide" };
     case 3:
-      return { ...base, runs: { bat: randomInt(rand, 0, 6), extras: 1 }, extraType: "no_ball", wicket };
+      return { ...base, runs: { bat: randomInt(rand, 0, 6), extras: 1 }, extraType: "no_ball" };
     case 4:
       return {
         ...base,
         runs: { bat: 0, extras: randomInt(rand, 2, 5) },
         extraType: "no_ball",
         byeType: pick(rand, ["bye", "leg_bye"] as const),
-        wicket,
       };
     default:
-      return { ...base, runs: { bat: randomInt(rand, 0, 6), extras: 0 }, extraType: null, wicket };
+      return { ...base, runs: { bat: randomInt(rand, 0, 6), extras: 0 }, extraType: null };
   }
 }
 
@@ -76,9 +80,10 @@ describe("figures add up to the team total on every ball (M2.6)", () => {
   it("holds over 1,000 random innings", () => {
     for (let seed = 1; seed <= 1_000; seed++) {
       const rand = mulberry32(seed);
-      let state = emptyInnings();
+      // Every second seed is a chase, so innings that end on the target are covered too.
+      let state = emptyInnings(seed % 2 === 0 ? randomInt(rand, 100, 220) : null);
       let ball = 0;
-      while (state.legalBalls < 120 && state.wickets < 10) {
+      while (inningsEnd(state) === null) {
         state = applyBall(state, randomDelivery(rand, state));
         ball++;
         const broken = brokenIdentity(state);

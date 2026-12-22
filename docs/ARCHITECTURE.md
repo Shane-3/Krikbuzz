@@ -57,7 +57,8 @@ scripts/       small helpers for npm scripts
 shared/src/
   index.ts     the only public entry; other packages import from here
   engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike),
-               bowling.ts (bowler limits), rules.ts (the numbers of a T20 innings), types.ts
+               bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
+               innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   messages/, schemas/   ball and message types, Zod schemas (to come)
 server/src/
@@ -350,7 +351,13 @@ CREATE TABLE balls (
   -- only a hit scores bat runs; a wide or no-ball always gives at least 1 extra
   CHECK (extra_type IS NULL OR extra_type = 'no_ball' OR runs_bat = 0),
   CHECK (extra_type IS NOT NULL OR runs_extra = 0),
-  CHECK (extra_type NOT IN ('wide','no_ball') OR runs_extra >= 1),
+  CHECK (extra_type IS NULL OR runs_extra >= 1),
+  CHECK (bye_type IS NULL OR runs_extra >= 2),
+  -- once runs are run, only a run out can end the ball; a stumping off a wide keeps its 1 penalty run.
+  -- A free hit depends on the ball before, so the engine checks that, not a row check.
+  CHECK (wicket_kind IS NULL OR wicket_kind = 'run_out'
+         OR (extra_type IS NULL AND runs_bat = 0)
+         OR (wicket_kind = 'stumped' AND extra_type = 'wide' AND runs_extra = 1)),
   -- a no-ball without byes has exactly its 1 penalty run as extras
   CHECK (extra_type IS DISTINCT FROM 'no_ball' OR bye_type IS NOT NULL OR runs_extra = 1),
   CHECK ((wicket_kind IS NULL) = (player_out IS NULL))

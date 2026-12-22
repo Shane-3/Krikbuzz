@@ -1,11 +1,16 @@
 import { assertBowler, nextBowling } from "./bowling.js";
 import { assertCrease, nextCrease } from "./crease.js";
 import { updateBatters, updateBowlers, updateExtras } from "./figures.js";
+import { assertInningsOpen } from "./innings.js";
 import { BALLS_PER_OVER } from "./rules.js";
 import type { Delivery, InningsState } from "./types.js";
+import { assertWicket, nextFreeHit } from "./wickets.js";
 
-export function emptyInnings(): InningsState {
+/** A new innings. Pass the target (runs needed to win) for the second innings. */
+export function emptyInnings(target: number | null = null): InningsState {
   return {
+    target,
+    freeHit: false,
     crease: { striker: null, nonStriker: null },
     bowling: { current: null, previous: null },
     runs: 0,
@@ -28,14 +33,18 @@ export function totalRuns(d: Delivery): number {
 }
 
 export function applyBall(state: InningsState, d: Delivery): InningsState {
+  assertInningsOpen(state);
   assertPossible(d);
   assertCrease(state, d);
   assertBowler(state, d);
+  assertWicket(state, d);
 
   const legal = isLegal(d);
   const legalBalls = state.legalBalls + (legal ? 1 : 0);
   const overEnded = legal && legalBalls % BALLS_PER_OVER === 0;
   return {
+    target: state.target,
+    freeHit: nextFreeHit(state, d),
     crease: nextCrease(d, overEnded),
     bowling: nextBowling(state, d, overEnded),
     runs: state.runs + totalRuns(d),
@@ -74,8 +83,11 @@ function assertPossible(d: Delivery): void {
   if (d.extraType === null && extras !== 0) {
     throw new Error("extras need an extraType");
   }
-  if ((d.extraType === "wide" || d.extraType === "no_ball") && extras < 1) {
+  if (d.extraType !== null && extras < 1) {
     throw new Error(`a ${d.extraType} gives at least 1 extra`);
+  }
+  if (d.byeType !== null && extras < 2) {
+    throw new Error("byeType needs at least 1 bye on top of the no-ball run");
   }
   if (d.extraType === "no_ball" && d.byeType === null && extras !== 1) {
     throw new Error("a no-ball without byes has exactly 1 extra");

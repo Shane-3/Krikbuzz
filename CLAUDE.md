@@ -23,7 +23,7 @@ Shane must be able to explain every line in an interview. That matters more than
 3. Build the smallest piece that passes. Keep a change under about 200 lines where possible.
 4. Explain it: what it does, why this way, what would break it. Then ask Shane one question about it. Move on when he can answer.
 5. Add a line to the AI usage log in README.md: date, part, what AI did, what Shane changed or decided.
-6. Stop at every commit point and suggest a message in the format under Commits. **Shane commits.** Never commit, push, rewrite history or change a commit date.
+6. At every commit point, run `npm run check`, then commit in the format under Commits and push. Never add a co-author line. Never rewrite history or change a commit date.
 
 Say plainly when something is untested or uncertain. Never report a check as passed without running it.
 

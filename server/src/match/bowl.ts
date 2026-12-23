@@ -1,4 +1,4 @@
-import { isLegal, type Delivery } from "@krikbuzz/shared";
+import { isLegal, type Delivery, type WicketKind } from "@krikbuzz/shared";
 import type pg from "pg";
 
 /** A delivery and where it sits in the match. The engine has already accepted it. */
@@ -106,4 +106,40 @@ export async function lastSeq(pool: pg.Pool, matchId: string): Promise<number> {
   const row = result.rows[0];
   if (row === undefined) throw new Error(`no match ${matchId}`);
   return Number(row.last_seq);
+}
+
+/** The columns of a stored ball that describe the delivery. */
+export interface BallRow {
+  batter: string;
+  non_striker: string;
+  bowler: string;
+  runs_bat: number;
+  runs_extra: number;
+  extra_type: string | null;
+  bye_type: string | null;
+  wicket_kind: string | null;
+  player_out: string | null;
+  fielder: string | null;
+}
+
+export const BALL_ROW_COLUMNS =
+  "batter, non_striker, bowler, runs_bat, runs_extra, extra_type, bye_type, wicket_kind, player_out, fielder";
+
+/**
+ * The reverse of the INSERT in storeBall. The text columns are cast to the engine's types: the
+ * CHECK constraints on balls allow no other values, and the engine re-checks every ball it applies.
+ */
+export function deliveryFromRow(row: BallRow): Delivery {
+  return {
+    batter: row.batter,
+    nonStriker: row.non_striker,
+    bowler: row.bowler,
+    runs: { bat: row.runs_bat, extras: row.runs_extra },
+    extraType: row.extra_type as Delivery["extraType"],
+    byeType: row.bye_type as Delivery["byeType"],
+    wicket:
+      row.wicket_kind === null || row.player_out === null
+        ? null
+        : { kind: row.wicket_kind as WicketKind, playerOut: row.player_out, fielder: row.fielder },
+  };
 }

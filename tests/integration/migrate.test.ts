@@ -36,7 +36,7 @@ describe("migrate", () => {
   });
 
   it("creates every table in an empty database", async () => {
-    expect(await migrate(db.pool, MIGRATIONS_DIR)).toEqual(["001_init.sql"]);
+    expect(await migrate(db.pool, MIGRATIONS_DIR)).toEqual(["001_init.sql", "002_demo_match.sql"]);
     expect(await tablesIn(db)).toEqual(ALL_TABLES);
   });
 
@@ -47,7 +47,7 @@ describe("migrate", () => {
 
   it("two app instances starting together apply each migration exactly once", async () => {
     const [first, second] = await Promise.all([migrate(db.pool, MIGRATIONS_DIR), migrate(db.pool, MIGRATIONS_DIR)]);
-    expect([...first, ...second]).toEqual(["001_init.sql"]);
+    expect([...first, ...second]).toEqual(["001_init.sql", "002_demo_match.sql"]);
   });
 
   describe("a migration that fails", () => {

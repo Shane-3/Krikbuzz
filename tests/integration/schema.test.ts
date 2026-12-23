@@ -11,7 +11,6 @@ let seq = 0;
 beforeAll(async () => {
   db = await createTestDb();
   await migrate(db.pool, MIGRATIONS_DIR);
-  await db.pool.query("INSERT INTO matches (id, home, away, status) VALUES ('demo', 'Mariners', 'Falcons', 'live')");
 });
 afterAll(async () => {
   await db.close();

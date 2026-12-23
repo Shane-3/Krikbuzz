@@ -61,8 +61,11 @@ export function nextDelivery(match: MatchState, rand: Random): PlannedBall {
   return { innings: match.innings, over: Math.floor(s.legalBalls / BALLS_PER_OVER), delivery: match.deliveriesThisOver + 1, d, shot, zone };
 }
 
-/** Moves the match on by one ball, through the engine, and starts the chase or ends the match. */
-export function applyToMatch(match: MatchState, ball: PlannedBall): MatchState {
+/**
+ * Moves the match on by one ball, through the engine, and starts the chase or ends the match.
+ * Only the delivery is needed, so a ball read back from the database works as well as a planned one.
+ */
+export function applyToMatch(match: MatchState, ball: Pick<PlannedBall, "d">): MatchState {
   const current = applyBall(match.current, ball.d);
   const overEnded = current.bowling.current === null;
   if (inningsEnd(current) === null) {

@@ -56,7 +56,7 @@ docs/          PRD, requirements, architecture, design, skills
 scripts/       small helpers for npm scripts
 shared/src/
   index.ts     the only public entry; other packages import from here
-  engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike),
+  engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike), result.ts,
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
                innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
@@ -64,7 +64,8 @@ shared/src/
 server/src/
   http/        routes, auth, error handler
   match/       bowl.ts (the ball transaction), simulator.ts (chooses each delivery; the engine scores it),
-               odds.ts (every number that shapes a match), teams.ts (two fictional sides), leader.ts, retention.ts
+               odds.ts (every number that shapes a match), teams.ts (two fictional sides),
+               rounds.ts (rebuild from stored balls, close a round, open the next), leader.ts, retention.ts
   live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts, rateLimit.ts

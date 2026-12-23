@@ -7,3 +7,4 @@ export * from "./engine/bowling.js";
 export * from "./engine/wickets.js";
 export * from "./engine/innings.js";
 export * from "./util/random.js";
+export * from "./engine/result.js";

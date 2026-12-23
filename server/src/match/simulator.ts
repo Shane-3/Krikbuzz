@@ -1,0 +1,133 @@
+import {
+  applyBall,
+  BALLS_PER_OVER,
+  canBowlNextOver,
+  emptyInnings,
+  inningsEnd,
+  MAX_BALLS_PER_BOWLER,
+  possibleWickets,
+  type Delivery,
+  type InningsState,
+  type Random,
+  type WicketKind,
+} from "@krikbuzz/shared";
+import { pickWeighted, SHOTS, type Outcome, type Phase, OUTCOMES, WICKET_CHANCE, WICKET_KINDS } from "./odds.js";
+import type { Team } from "./teams.js";
+
+/**
+ * The simulator chooses what happens; the engine decides what it means. Nothing here adds up
+ * a score: every delivery goes through applyBall, which rejects anything impossible.
+ */
+export interface MatchState {
+  innings: 1 | 2;
+  batting: Team;
+  bowling: Team;
+  /** The finished first innings, once the second has started. */
+  first: InningsState | null;
+  current: InningsState;
+  /** Deliveries bowled so far in the over in progress, wides and no-balls included. */
+  deliveriesThisOver: number;
+  ended: boolean;
+}
+
+/** A delivery with its place in the match, ready to store. */
+export interface PlannedBall {
+  innings: 1 | 2;
+  /** From 0, so over 12 is the thirteenth over. */
+  over: number;
+  /** From 1, counting wides and no-balls. */
+  delivery: number;
+  d: Delivery;
+  shot: string;
+  zone: string;
+}
+
+export function newMatch(home: Team, away: Team): MatchState {
+  return { innings: 1, batting: home, bowling: away, first: null, current: emptyInnings(), deliveriesThisOver: 0, ended: false };
+}
+
+export function nextDelivery(match: MatchState, rand: Random): PlannedBall {
+  if (match.ended) throw new Error("the match has ended");
+  const s = match.current;
+  const batter = s.crease.striker ?? nextBatter(match, []);
+  const nonStriker = s.crease.nonStriker ?? nextBatter(match, [batter]);
+  const bowler = s.bowling.current ?? chooseBowler(match, rand);
+
+  const outcome = pickWeighted(rand, OUTCOMES[phaseOf(s.legalBalls)]);
+  let d: Delivery = { batter, nonStriker, bowler, runs: outcome.runs, extraType: outcome.extraType, byeType: outcome.byeType, wicket: null };
+  d = maybeWicket(match, d, outcome, rand);
+
+  const [shot, zone] = pickWeighted(rand, SHOTS[shotKey(d)]);
+  return { innings: match.innings, over: Math.floor(s.legalBalls / BALLS_PER_OVER), delivery: match.deliveriesThisOver + 1, d, shot, zone };
+}
+
+/** Moves the match on by one ball, through the engine, and starts the chase or ends the match. */
+export function applyToMatch(match: MatchState, ball: PlannedBall): MatchState {
+  const current = applyBall(match.current, ball.d);
+  const overEnded = current.bowling.current === null;
+  if (inningsEnd(current) === null) {
+    return { ...match, current, deliveriesThisOver: overEnded ? 0 : match.deliveriesThisOver + 1 };
+  }
+  if (match.innings === 2) return { ...match, current, ended: true };
+  // No pause at the innings break: the next ball starts the chase.
+  return {
+    innings: 2,
+    batting: match.bowling,
+    bowling: match.batting,
+    first: current,
+    current: emptyInnings(current.runs + 1),
+    deliveriesThisOver: 0,
+    ended: false,
+  };
+}
+
+function phaseOf(legalBalls: number): Phase {
+  if (legalBalls < 36) return "powerplay";
+  if (legalBalls < 96) return "middle";
+  return "death";
+}
+
+function nextBatter(match: MatchState, taken: string[]): string {
+  const next = match.batting.players.find((name) => !Object.hasOwn(match.current.batters, name) && !taken.includes(name));
+  if (next === undefined) throw new Error("no batters left");
+  return next;
+}
+
+/**
+ * The allowed bowler with the most overs left. Six bowlers can never run out of options, but
+ * five must bowl all 4 overs each: picking at random there can leave the last over to the
+ * bowler who bowled the one before. Spreading the overs avoids that, and looks like real captaincy.
+ */
+function chooseBowler(match: MatchState, rand: Random): string {
+  const s = match.current;
+  const left = (name: string) => MAX_BALLS_PER_BOWLER - (s.bowlers[name]?.legalBalls ?? 0);
+  const allowed = match.bowling.bowlers.filter((name) => canBowlNextOver(s, name));
+  const most = Math.max(...allowed.map(left));
+  const best = allowed.filter((name) => left(name) === most);
+  if (best.length === 0) throw new Error("no bowler can bowl the next over");
+  return pickWeighted(rand, best.map((name) => [name, 1] as const));
+}
+
+function maybeWicket(match: MatchState, d: Delivery, outcome: Outcome, rand: Random): Delivery {
+  if (rand() >= WICKET_CHANCE[phaseOf(match.current.legalBalls)] * outcome.wicketChance) return d;
+  const allowed = possibleWickets(match.current.freeHit, d);
+  const kinds = WICKET_KINDS.filter(([kind]) => allowed.includes(kind));
+  if (kinds.length === 0) return d;
+  const kind: WicketKind = pickWeighted(rand, kinds);
+  const playerOut = kind === "run_out" && rand() < 0.5 ? d.nonStriker : d.batter;
+  return { ...d, wicket: { kind, playerOut, fielder: fielderFor(kind, match.bowling, rand) } };
+}
+
+function fielderFor(kind: WicketKind, side: Team, rand: Random): string | null {
+  if (kind === "stumped") return side.keeper;
+  if (kind === "caught" || kind === "run_out") return pickWeighted(rand, side.players.map((name) => [name, 1] as const));
+  return null;
+}
+
+function shotKey(d: Delivery): keyof typeof SHOTS {
+  if (d.wicket !== null) return d.wicket.kind;
+  if (d.extraType === "wide" || d.extraType === "bye" || d.extraType === "leg_bye") return d.extraType;
+  if (d.byeType !== null) return d.byeType;
+  if (d.runs.bat >= 4) return "boundary";
+  return d.runs.bat === 0 ? "dot" : "runs";
+}

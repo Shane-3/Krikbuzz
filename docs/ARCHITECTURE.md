@@ -63,7 +63,8 @@ shared/src/
   messages/, schemas/   ball and message types, Zod schemas (to come)
 server/src/
   http/        routes, auth, error handler
-  match/       bowl.ts (the ball transaction), simulator.ts, leader.ts, retention.ts
+  match/       bowl.ts (the ball transaction), simulator.ts (chooses each delivery; the engine scores it),
+               odds.ts (every number that shapes a match), teams.ts (two fictional sides), leader.ts, retention.ts
   live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts, rateLimit.ts

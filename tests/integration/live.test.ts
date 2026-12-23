@@ -1,0 +1,167 @@
+import pg from "pg";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
+import { mulberry32 } from "@krikbuzz/shared";
+import { storeBall, type StoredBall } from "../../server/src/match/bowl.js";
+import { rebuildMatch } from "../../server/src/match/rounds.js";
+import { nextDelivery } from "../../server/src/match/simulator.js";
+import { startLive, type Live } from "../../server/src/match/live.js";
+import { createTestDb, type TestDb } from "./helpers/test-db.js";
+import { waitFor } from "./helpers/wait.js";
+
+let db: TestDb;
+const running: Live[] = [];
+
+beforeEach(async () => {
+  db = await createTestDb();
+  await migrate(db.pool, MIGRATIONS_DIR);
+});
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((live) => live.stop()));
+  await db.close();
+});
+
+/** One app instance: its own pool and lock connection, like a second container. */
+function instance(tickMs = 20) {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
+  const published: StoredBall[] = [];
+  const errors: unknown[] = [];
+  let reachable = true;
+  const live = startLive({
+    pool,
+    newClient: () => {
+      if (!reachable) throw new Error("this instance has crashed");
+      return new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    },
+    matchId: "demo",
+    // Advisory locks are per database, not per schema, so each test locks its own name.
+    lockName: `simulator:${db.schema}`,
+    tickMs,
+    electionMs: 20,
+    publish: (ball) => {
+      published.push(ball);
+    },
+    onError: (error) => errors.push(error),
+  });
+  // A test may stop an instance itself; the cleanup after it stops every instance again.
+  let stopping: Promise<void> | null = null;
+  const wrapped: Live = {
+    ...live,
+    stop() {
+      stopping ??= live.stop().then(() => pool.end());
+      return stopping;
+    },
+  };
+  running.push(wrapped);
+  /** A crashed instance cannot connect again, so it cannot win the lock back. */
+  const crash = () => {
+    reachable = false;
+  };
+  return { live: wrapped, published, errors, crash };
+}
+
+async function storedSeqs(): Promise<number[]> {
+  const result = await db.pool.query<{ seq: string }>("SELECT seq FROM balls ORDER BY seq");
+  return result.rows.map((row) => Number(row.seq));
+}
+
+function consecutive(seqs: number[]): boolean {
+  return seqs.every((seq, i) => seq === i + 1);
+}
+
+describe("the live match", { timeout: 40_000 }, () => {
+  it("bowls a ball every tick, stored then published, seq rising by exactly 1", async () => {
+    const a = instance();
+    await waitFor("10 balls", () => a.published.length >= 10);
+    await a.live.stop();
+
+    const seqs = await storedSeqs();
+    expect(consecutive(seqs)).toBe(true);
+    expect(a.published.map((b) => b.seq)).toEqual(seqs);
+    expect(a.errors).toEqual([]);
+  });
+
+  it("reloads from the database and carries on when another writer stores a ball in between", async () => {
+    const a = instance();
+    await waitFor("5 balls", () => a.published.length >= 5);
+
+    // Another writer (the admin simulate endpoint will be one) stores a ball. Retry until it wins a gap.
+    await waitFor("the other writer's ball", async () => {
+      const current = await rebuildMatch(db.pool, "demo");
+      const ball = nextDelivery(current.match, mulberry32(99));
+      try {
+        await storeBall(db.pool, current.lastSeq, { matchId: "demo", round: current.round, ...ball });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+    const before = a.published.length;
+    await waitFor("5 more balls from the leader", () => a.published.length >= before + 5);
+    expect(consecutive(await storedSeqs())).toBe(true);
+  });
+
+  it("rolls straight into the next round when a match ends (M2.7)", async () => {
+    const a = instance(1);
+    await waitFor("round 2 to start", () => a.published.some((b) => b.round === 2), 30_000);
+    await a.live.stop();
+
+    const done = await db.pool.query("SELECT result FROM rounds WHERE round = 1 AND ended_at IS NOT NULL");
+    expect(done.rowCount).toBe(1);
+    const lastOfRound1 = a.published.filter((b) => b.round === 1).at(-1);
+    const firstOfRound2 = a.published.find((b) => b.round === 2);
+    expect(firstOfRound2?.seq).toBe((lastOfRound1?.seq ?? 0) + 1);
+    // No pause at the break: the gap is a tick plus database time, far below the 2.5 s of a live tick.
+    const gap = Date.parse(firstOfRound2?.ts ?? "") - Date.parse(lastOfRound1?.ts ?? "");
+    expect(gap).toBeLessThan(500);
+    expect(a.errors).toEqual([]);
+  });
+});
+
+describe("leader election", { timeout: 20_000 }, () => {
+  it("lets only one of two instances bowl", async () => {
+    const a = instance();
+    const b = instance();
+    // Sampled on every poll: the fenced write would hide a second leader in the stored balls.
+    let mostLeaders = 0;
+    await waitFor("15 balls", async () => {
+      mostLeaders = Math.max(mostLeaders, [a, b].filter((x) => x.live.isLeader()).length);
+      return (await storedSeqs()).length >= 15;
+    });
+
+    expect(mostLeaders).toBe(1);
+    expect([a, b].filter((x) => x.published.length > 0)).toHaveLength(1);
+    expect(consecutive(await storedSeqs())).toBe(true);
+    expect([a.errors, b.errors]).toEqual([[], []]);
+  });
+
+  it("hands over on a graceful stop, and the new leader carries on from the stored seq", async () => {
+    const a = instance();
+    await waitFor("a to bowl 5 balls", () => a.published.length >= 5);
+    const b = instance();
+    await a.live.stop();
+    const lastByA = a.published.at(-1)?.seq ?? 0;
+
+    await waitFor("b to bowl 5 balls", () => b.published.length >= 5, undefined, () => ({ a: a.errors, b: b.errors }));
+    expect(b.published[0]?.seq).toBe(lastByA + 1);
+    expect(consecutive(await storedSeqs())).toBe(true);
+  });
+
+  it("takes over when the leader's database session dies, without a gap or a repeat", async () => {
+    const a = instance();
+    await waitFor("a to lead", () => a.live.isLeader() && a.published.length >= 5);
+    const b = instance();
+
+    // A crash: the instance cannot reconnect, and PostgreSQL ends the session holding the lock.
+    a.crash();
+    await db.pool.query("SELECT pg_terminate_backend($1)", [a.live.leaderPid()]);
+    await waitFor("b to bowl 5 balls", () => b.published.length >= 5, undefined, () => ({ a: a.errors, b: b.errors }));
+    expect(a.live.isLeader()).toBe(false);
+
+    const aCount = a.published.length;
+    await waitFor("b to bowl 5 more", () => b.published.length >= 10, undefined, () => ({ a: a.errors, b: b.errors }));
+    expect(a.published.length).toBe(aCount);
+    expect(consecutive(await storedSeqs())).toBe(true);
+  });
+});

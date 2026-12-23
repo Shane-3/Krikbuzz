@@ -65,7 +65,8 @@ server/src/
   http/        routes, auth, error handler
   match/       bowl.ts (the ball transaction), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
-               rounds.ts (rebuild from stored balls, close a round, open the next), leader.ts, retention.ts
+               rounds.ts (rebuild from stored balls, close a round, open the next),
+               leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
   live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts, rateLimit.ts

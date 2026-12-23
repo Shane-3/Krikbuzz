@@ -1,20 +1,16 @@
 import pg from "pg";
-import { pino } from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
-import { createApp } from "../../server/src/http/app.js";
-import { logLines, serve, TEST_JWT_SECRET, type Served } from "./helpers/http.js";
+import { startTestApp, type TestApp } from "./helpers/app.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 
 let db: TestDb;
-let api: Served;
-let log: ReturnType<typeof logLines>;
+let api: TestApp;
 
 beforeEach(async () => {
   db = await createTestDb();
   await migrate(db.pool, MIGRATIONS_DIR);
-  log = logLines();
-  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "info" }, log.stream), jwtSecret: TEST_JWT_SECRET }));
+  api = await startTestApp(db.pool);
 });
 afterEach(async () => {
   await api.close();
@@ -82,14 +78,14 @@ describe("errors", () => {
   it("answers a fault with 500, logs it, and does not show its detail", async () => {
     const broken = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     await broken.end();
-    const faulty = await serve(createApp({ pool: broken, logger: pino({ level: "info" }, log.stream), jwtSecret: TEST_JWT_SECRET }));
+    const faulty = await startTestApp(broken);
     try {
       const response = await fetch(`${faulty.url}/api/matches`);
       expect(response.status).toBe(500);
       const text = await response.text();
       expect(JSON.parse(text)).toMatchObject({ error: { code: "internal" } });
       expect(text).not.toContain("pool");
-      expect(log.lines.some((line) => line.includes("Cannot use a pool after calling end"))).toBe(true);
+      expect(faulty.lines.some((line) => line.includes("Cannot use a pool after calling end"))).toBe(true);
     } finally {
       await faulty.close();
     }
@@ -99,8 +95,8 @@ describe("errors", () => {
 describe("request log", () => {
   it("records each request without its headers, so a token is never written", async () => {
     await fetch(`${api.url}/api/health`, { headers: { authorization: "Bearer secret-token-123" } });
-    const entry = log.lines.map((line) => JSON.parse(line) as Record<string, unknown>).find((e) => e.path === "/api/health");
+    const entry = api.lines.map((line) => JSON.parse(line) as Record<string, unknown>).find((e) => e.path === "/api/health");
     expect(entry).toMatchObject({ method: "GET", path: "/api/health", status: 200 });
-    expect(log.lines.join("\n")).not.toContain("secret-token-123");
+    expect(api.lines.join("\n")).not.toContain("secret-token-123");
   });
 });

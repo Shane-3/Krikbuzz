@@ -1,10 +1,8 @@
 import { verify } from "@node-rs/argon2";
 import { decodeJwt, decodeProtectedHeader, SignJWT, UnsecuredJWT } from "jose";
-import { pino } from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
-import { createApp } from "../../server/src/http/app.js";
-import { logLines, serve, TEST_JWT_SECRET, type Served } from "./helpers/http.js";
+import { startTestApp, TEST_JWT_SECRET, type TestApp } from "./helpers/app.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 
 const ASHA = { email: "Asha@example.com", password: "correct horse", name: "Asha" };
@@ -16,14 +14,12 @@ interface Answer {
 }
 
 let db: TestDb;
-let api: Served;
-let log: ReturnType<typeof logLines>;
+let api: TestApp;
 
 beforeEach(async () => {
   db = await createTestDb();
   await migrate(db.pool, MIGRATIONS_DIR);
-  log = logLines();
-  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "trace" }, log.stream), jwtSecret: TEST_JWT_SECRET }));
+  api = await startTestApp(db.pool);
 });
 afterEach(async () => {
   await api.close();
@@ -197,8 +193,8 @@ describe("the log", () => {
     await signup(ASHA);
     await login({ email: ASHA.email, password: "not the password" });
     await me(`Bearer ${body.token ?? ""}`);
-    const text = log.lines.join("\n");
-    expect(log.lines.length).toBeGreaterThanOrEqual(4);
+    const text = api.lines.join("\n");
+    expect(api.lines.length).toBeGreaterThanOrEqual(4);
     for (const secret of [ASHA.password, "not the password", "$argon2", body.token ?? "", ASHA.email]) {
       expect(text).not.toContain(secret);
     }

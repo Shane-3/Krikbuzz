@@ -4,10 +4,19 @@ export class HttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Sent as the Retry-After header. */
+    readonly retryAfterS?: number,
   ) {
     super(message);
     this.name = "HttpError";
   }
+}
+
+/** `what` completes "Too many ...", such as "failed logins". */
+export function tooMany(what: string, retryAfterS: number): HttpError {
+  const [count, unit] = retryAfterS < 60 ? [retryAfterS, "second"] : [Math.ceil(retryAfterS / 60), "minute"];
+  const wait = `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+  return new HttpError(429, "rate_limited", `Too many ${what}. Try again in ${wait}.`, retryAfterS);
 }
 
 /** Every error has this shape (REQUIREMENTS.md section 1). */

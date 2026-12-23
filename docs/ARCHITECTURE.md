@@ -71,9 +71,10 @@ server/src/
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
+  redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
   live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
-  chat/        chat.ts, moderation.ts, rateLimit.ts
+  chat/        chat.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
@@ -222,6 +223,8 @@ Free-tier text may be used by Google to improve its products. Only the message t
 ## 8. Security
 
 - argon2id passwords; JWT signed with HS256 from a 32 byte secret; role read from the database for admin calls.
+- Login: 10 failures per email and IP in 15 minutes. Signup: 200 an hour per IP. If Redis is down, both are allowed and an error is logged: a Redis fault must not lock every fan out, and the cost is no limit on guessing until it is back.
+- The fan's IP is the last public address in `X-Forwarded-For`, which Caddy adds. Anything a client puts before it is ignored.
 - The WebSocket carries public data only, so no token is ever put in its address.
 - Zod on every input, parameters in every query, React escaping, Helmet CSP, 10 KB bodies.
 - The admin test login is public in the README, so the admin role is weak on purpose: it can bowl up to 6 balls at a time, 30 a minute, and cannot stop or edit a match or see user data. Because it can influence an over, admin accounts do not appear on the leaderboard.

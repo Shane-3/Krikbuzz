@@ -3,6 +3,7 @@ import helmet from "helmet";
 import type pg from "pg";
 import type { Logger } from "pino";
 import { createTokens } from "../auth/token.js";
+import type { Limiter } from "../redis/rateLimit.js";
 import { authRouter } from "./auth.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
@@ -11,11 +12,15 @@ export interface AppOptions {
   pool: pg.Pool;
   logger: Logger;
   jwtSecret: string;
+  limiter: Limiter;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter }: AppOptions): Express {
   const app = express();
+  // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
+  // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
+  app.set("trust proxy", ["loopback", "uniquelocal"]);
   app.use(requestLog(logger));
   app.use(helmet());
   // A larger body is refused before it is read in full (REQUIREMENTS.md section 4).
@@ -24,7 +29,7 @@ export function createApp({ pool, logger, jwtSecret }: AppOptions): Express {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
-  app.use("/api", authRouter(pool, createTokens(jwtSecret)));
+  app.use("/api", authRouter(pool, createTokens(jwtSecret), limiter));
   app.use("/api/matches", matchesRouter(pool));
 
   app.use((_req, _res, next) => {
@@ -63,6 +68,7 @@ function errorHandler(logger: Logger): ErrorRequestHandler {
       res.status(500).json(errorBody("internal", "Something went wrong. Please try again."));
       return;
     }
+    if (known.retryAfterS !== undefined) res.set("Retry-After", String(known.retryAfterS));
     res.status(known.status).json(errorBody(known.code, known.message));
   };
 }

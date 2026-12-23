@@ -31,6 +31,3 @@ export function logLines(): { lines: string[]; stream: { write(line: string): vo
   const lines: string[] = [];
   return { lines, stream: { write: (line) => lines.push(line) } };
 }
-
-/** Signs tokens in tests only. */
-export const TEST_JWT_SECRET = "test-only-secret-of-32-characters-or-more";

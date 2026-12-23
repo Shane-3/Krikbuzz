@@ -1,0 +1,50 @@
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import type pg from "pg";
+import { pino } from "pino";
+import { createApp } from "../../../server/src/http/app.js";
+import { createRedis } from "../../../server/src/redis/client.js";
+import { createLimiter } from "../../../server/src/redis/rateLimit.js";
+import { logLines, serve, type Served } from "./http.js";
+
+/** Signs tokens in tests only. */
+export const TEST_JWT_SECRET = "test-only-secret-of-32-characters-or-more";
+/** Nothing listens on port 1, so this Redis is down. */
+export const REDIS_DOWN = "redis://127.0.0.1:1";
+
+export interface TestApp extends Served {
+  lines: string[];
+}
+
+export function testRedisUrl(): string {
+  const url = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6379");
+  // Database 1, so tests never touch development data in database 0.
+  url.pathname = "/1";
+  return url.toString();
+}
+
+/** A client whose keys no other test can see, as each test has its own schema. The keys expire by themselves. */
+export async function testRedis(url = testRedisUrl(), onError: (error: unknown) => void = () => undefined) {
+  const redis = createRedis(url, onError, `test_${randomUUID()}:`);
+  if (url !== REDIS_DOWN) await once(redis, "ready");
+  return redis;
+}
+
+/** The whole app on a free port, with a log the test can read. */
+export async function startTestApp(pool: pg.Pool, redisUrl = testRedisUrl()): Promise<TestApp> {
+  const { lines, stream } = logLines();
+  const logger = pino({ level: "trace" }, stream);
+  const onError = (error: unknown) => {
+    logger.error({ err: error }, "redis");
+  };
+  const redis = await testRedis(redisUrl, onError);
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError) }));
+  return {
+    url: served.url,
+    lines,
+    async close() {
+      await served.close();
+      redis.disconnect();
+    },
+  };
+}

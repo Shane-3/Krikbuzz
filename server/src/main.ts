@@ -6,12 +6,15 @@ import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
+import { createRedis } from "./redis/client.js";
+import { createLimiter } from "./redis/rateLimit.js";
 
 // Checked once at start, so a missing setting stops the process at once instead of failing later.
 // The values are never logged: DATABASE_URL holds a password, and JWT_SECRET can sign in as anyone.
 const env = z
   .object({
     DATABASE_URL: z.string().min(1, "DATABASE_URL is not set: copy .env.example to .env"),
+    REDIS_URL: z.string("REDIS_URL is not set: see .env.example").min(1),
     JWT_SECRET: z.string("JWT_SECRET is not set: see .env.example").min(32, "JWT_SECRET needs at least 32 characters"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -25,7 +28,12 @@ const pool = createPool(env.DATABASE_URL, logger);
 const applied = await migrate(pool, MIGRATIONS_DIR);
 if (applied.length > 0) logger.info({ applied }, "migrations applied");
 
-const server = createApp({ pool, logger, jwtSecret: env.JWT_SECRET }).listen(env.PORT, () => {
+const onRedisError = (error: unknown) => {
+  logger.error({ err: error }, "redis");
+};
+const redis = createRedis(env.REDIS_URL, onRedisError);
+
+const server = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError) }).listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
 
@@ -35,7 +43,7 @@ const live = startLive({
   matchId: "demo",
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
-  // Redis comes with the WebSocket hub (M3). Until then a ball is stored and logged only.
+  // Publishing through Redis comes with the WebSocket hub (M3). Until then a ball is stored and logged only.
   publish: (ball) => {
     logger.debug({ seq: ball.seq, round: ball.round }, "ball");
   },
@@ -56,6 +64,7 @@ async function shutdown(signal: string): Promise<void> {
       resolve();
     });
   });
+  redis.disconnect();
   await pool.end();
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

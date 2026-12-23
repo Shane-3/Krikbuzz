@@ -3,7 +3,7 @@ import { pino } from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { createApp } from "../../server/src/http/app.js";
-import { logLines, serve, type Served } from "./helpers/http.js";
+import { logLines, serve, TEST_JWT_SECRET, type Served } from "./helpers/http.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 
 let db: TestDb;
@@ -14,7 +14,7 @@ beforeEach(async () => {
   db = await createTestDb();
   await migrate(db.pool, MIGRATIONS_DIR);
   log = logLines();
-  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "info" }, log.stream) }));
+  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "info" }, log.stream), jwtSecret: TEST_JWT_SECRET }));
 });
 afterEach(async () => {
   await api.close();
@@ -82,7 +82,7 @@ describe("errors", () => {
   it("answers a fault with 500, logs it, and does not show its detail", async () => {
     const broken = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     await broken.end();
-    const faulty = await serve(createApp({ pool: broken, logger: pino({ level: "info" }, log.stream) }));
+    const faulty = await serve(createApp({ pool: broken, logger: pino({ level: "info" }, log.stream), jwtSecret: TEST_JWT_SECRET }));
     try {
       const response = await fetch(`${faulty.url}/api/matches`);
       expect(response.status).toBe(500);

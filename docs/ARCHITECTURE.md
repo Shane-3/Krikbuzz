@@ -64,7 +64,9 @@ shared/src/
   schemas/     Zod schemas shared with the web app (to come)
 server/src/
   main.ts      the app process: checks settings, migrates, serves the API, runs the live match
-  http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, one file per route group, auth
+  http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, one file per route group;
+               auth.ts also has requireUser, which every signed-in route calls
+  auth/        password.ts (argon2id), token.ts (JWT: who, never which role), users.ts (the only queries on users)
   match/       bowl.ts (the ball transaction), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),

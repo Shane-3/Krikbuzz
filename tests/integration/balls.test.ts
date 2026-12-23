@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { createApp } from "../../server/src/http/app.js";
 import { bowlBalls } from "./helpers/bowl-balls.js";
-import { serve, type Served } from "./helpers/http.js";
+import { serve, TEST_JWT_SECRET, type Served } from "./helpers/http.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 
 // Every test here only reads, so the balls are bowled once for the file.
@@ -17,7 +17,7 @@ beforeAll(async () => {
   await migrate(db.pool, MIGRATIONS_DIR);
   // 300 balls is more than one match, so round 2 has started.
   bowled = await bowlBalls(db.pool, 300);
-  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "silent" }) }));
+  api = await serve(createApp({ pool: db.pool, logger: pino({ level: "silent" }), jwtSecret: TEST_JWT_SECRET }));
 }, 60_000);
 afterAll(async () => {
   await api.close();

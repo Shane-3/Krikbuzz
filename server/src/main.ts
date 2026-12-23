@@ -8,10 +8,11 @@ import { createApp } from "./http/app.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
 
 // Checked once at start, so a missing setting stops the process at once instead of failing later.
-// The values are never logged: DATABASE_URL holds a password.
+// The values are never logged: DATABASE_URL holds a password, and JWT_SECRET can sign in as anyone.
 const env = z
   .object({
     DATABASE_URL: z.string().min(1, "DATABASE_URL is not set: copy .env.example to .env"),
+    JWT_SECRET: z.string("JWT_SECRET is not set: see .env.example").min(32, "JWT_SECRET needs at least 32 characters"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
   })
@@ -24,7 +25,7 @@ const pool = createPool(env.DATABASE_URL, logger);
 const applied = await migrate(pool, MIGRATIONS_DIR);
 if (applied.length > 0) logger.info({ applied }, "migrations applied");
 
-const server = createApp({ pool, logger }).listen(env.PORT, () => {
+const server = createApp({ pool, logger, jwtSecret: env.JWT_SECRET }).listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
 

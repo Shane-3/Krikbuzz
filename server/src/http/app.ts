@@ -2,16 +2,19 @@ import express, { type ErrorRequestHandler, type Express, type RequestHandler } 
 import helmet from "helmet";
 import type pg from "pg";
 import type { Logger } from "pino";
+import { createTokens } from "../auth/token.js";
+import { authRouter } from "./auth.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
 
 export interface AppOptions {
   pool: pg.Pool;
   logger: Logger;
+  jwtSecret: string;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret }: AppOptions): Express {
   const app = express();
   app.use(requestLog(logger));
   app.use(helmet());
@@ -21,6 +24,7 @@ export function createApp({ pool, logger }: AppOptions): Express {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
+  app.use("/api", authRouter(pool, createTokens(jwtSecret)));
   app.use("/api/matches", matchesRouter(pool));
 
   app.use((_req, _res, next) => {

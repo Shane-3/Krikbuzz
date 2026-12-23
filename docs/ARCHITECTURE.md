@@ -104,7 +104,7 @@ sequenceDiagram
 
 **Pace.** The simulator bowls every 2.5 s. The brief allows 3 s, and the difference absorbs timer drift. A simulated match averages 239 deliveries, about 10 minutes. There is no pause at the innings break or restart.
 
-**One simulator.** Both apps try `pg_try_advisory_lock` every second; the holder bowls. If it dies, its database session ends, the lock is released, and the other app takes over. A graceful stop releases the lock first. As a fence, the ball transaction updates the match only `WHERE last_seq = $expected`, so a stale leader cannot write.
+**One simulator.** Both apps try `pg_try_advisory_lock` every 250 ms; the holder bowls. If it dies, its database session ends, the lock is released, and the other app takes over and bowls at once. The worst gap is then one tick plus one try, about 2.75 s, under the 3 s limit; trying every second would allow 3.5 s. A graceful stop releases the lock first. As a fence, the ball transaction updates the match only `WHERE last_seq = $expected`, so a stale leader cannot write.
 
 **Restart.** State is rebuilt by folding the stored balls of the current round. Nothing important lives only in memory.
 

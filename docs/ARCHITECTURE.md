@@ -60,11 +60,12 @@ shared/src/
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
                innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
-  messages/, schemas/   ball and message types, Zod schemas (to come)
+  messages/    ball.ts (the ball message; its score is read from the engine's state); other messages to come
+  schemas/     Zod schemas shared with the web app (to come)
 server/src/
   main.ts      the app process: checks settings, migrates, serves the API, runs the live match
   http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, one file per route group, auth
-  match/       bowl.ts (the ball transaction), simulator.ts (chooses each delivery; the engine scores it),
+  match/       bowl.ts (the ball transaction), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts

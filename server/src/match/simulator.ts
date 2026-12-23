@@ -84,6 +84,16 @@ export function applyToMatch(match: MatchState, ball: Pick<PlannedBall, "d">): M
   };
 }
 
+/**
+ * The state of the given innings. Once the last ball of the first innings is applied, the match has
+ * already moved on to the chase, so that ball's own innings is `first`, not `current`.
+ */
+export function inningsOf(match: MatchState, innings: 1 | 2): InningsState {
+  if (innings === match.innings) return match.current;
+  if (innings === 1 && match.first !== null) return match.first;
+  throw new Error(`innings ${String(innings)} has not started`);
+}
+
 function phaseOf(legalBalls: number): Phase {
   if (legalBalls < 36) return "powerplay";
   if (legalBalls < 96) return "middle";

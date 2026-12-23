@@ -10,7 +10,7 @@
     "server"
   ],
   "scripts": {
-    "dev": "node scripts/not-built.mjs dev M2",
+    "dev": "npm run dev -w server",
     "db:up": "docker compose up -d",
     "db:migrate": "tsx --env-file=.env server/src/db/cli.ts",
     "test": "vitest run",

@@ -5,12 +5,17 @@ import { startElection } from "./leader.js";
 import { finishRound, rebuildMatch, type LoadedMatch } from "./rounds.js";
 import { applyToMatch, nextDelivery } from "./simulator.js";
 
+/** One ball every 2.5 s: under the 3 s limit, with room for timer drift (ARCHITECTURE.md section 4). */
+export const LIVE_TICK_MS = 2_500;
+/** A crash costs at most one tick plus one try: about 2.75 s (ARCHITECTURE.md section 4). */
+export const ELECTION_MS = 250;
+
 export interface LiveOptions {
   pool: pg.Pool;
   newClient: () => pg.Client;
   matchId: string;
   lockName?: string;
-  /** 2,500 ms live: under the 3 s limit, with room for timer drift (ARCHITECTURE.md §4). */
+  /** LIVE_TICK_MS in the app; tests go faster. */
   tickMs: number;
   electionMs: number;
   publish: (ball: StoredBall) => void | Promise<void>;

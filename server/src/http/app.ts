@@ -1,0 +1,64 @@
+import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
+import helmet from "helmet";
+import type pg from "pg";
+import type { Logger } from "pino";
+import { HttpError, errorBody, toHttpError } from "./errors.js";
+import { matchesRouter } from "./matches.js";
+
+export interface AppOptions {
+  pool: pg.Pool;
+  logger: Logger;
+}
+
+/** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
+export function createApp({ pool, logger }: AppOptions): Express {
+  const app = express();
+  app.use(requestLog(logger));
+  app.use(helmet());
+  // A larger body is refused before it is read in full (REQUIREMENTS.md section 4).
+  app.use(express.json({ limit: "10kb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+  app.use("/api/matches", matchesRouter(pool));
+
+  app.use((_req, _res, next) => {
+    next(new HttpError(404, "not_found", "There is nothing at this address."));
+  });
+  app.use(errorHandler(logger));
+  return app;
+}
+
+/** Method, path, status and time only: headers can carry a token and query strings can carry text. */
+function requestLog(logger: Logger): RequestHandler {
+  return (req, res, next) => {
+    const started = performance.now();
+    res.on("finish", () => {
+      logger.info(
+        {
+          method: req.method,
+          path: req.originalUrl.replace(/\?.*$/s, ""),
+          status: res.statusCode,
+          ms: Math.round(performance.now() - started),
+        },
+        "request",
+      );
+    });
+    next();
+  };
+}
+
+function errorHandler(logger: Logger): ErrorRequestHandler {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express knows an error handler by its four parameters
+  return (error: unknown, _req, res, _next) => {
+    const known = toHttpError(error);
+    if (known === null) {
+      // The detail goes to the log, never to the client: it can name tables, hosts or code.
+      logger.error({ err: error }, "request failed");
+      res.status(500).json(errorBody("internal", "Something went wrong. Please try again."));
+      return;
+    }
+    res.status(known.status).json(errorBody(known.code, known.message));
+  };
+}

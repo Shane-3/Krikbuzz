@@ -62,7 +62,8 @@ shared/src/
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   messages/, schemas/   ball and message types, Zod schemas (to come)
 server/src/
-  http/        routes, auth, error handler
+  main.ts      the app process: checks settings, migrates, serves the API, runs the live match
+  http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, one file per route group, auth
   match/       bowl.ts (the ball transaction), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),

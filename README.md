@@ -12,6 +12,7 @@ cp .env.example .env      # local values only; they work with docker-compose.yml
 npm run db:up             # PostgreSQL on port 5433 and Redis on 6379, this machine only
 npm run db:migrate
 npm run check             # types, lint, unit and integration tests
+npm run dev               # the API on http://localhost:3000 and the live match, restarting on change
 ```
 
 Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
@@ -31,3 +32,4 @@ Integration tests create and use a separate `krikbuzz_test` database, so they ne
 | 2026-12-24 | Server S3: simulator (M2.7 groundwork) | Wrote failing tests over 2,000 seeded matches, then the simulator, odds and two fictional sides; tuned the odds from measured figures (241.9 deliveries a match, overs 31.3/43.8/24.9%); found its own wrong claim about choosing bowlers and added a five-bowler test that fails with random choice | Asked Claude to commit and push from now on, with no co-author line |
 | 2026-12-24 | Server S4a: rounds and restart (M2.2, M2.7) | Wrote failing tests, then `matchResult` in the engine, the `demo` seed migration, `rebuildMatch` (stored balls back through the engine) and `finishRound` (result, scorecard, next round, in one transaction); planted bugs showed the repeat-finish test was too weak, and strengthened it | Approved the S4a plan |
 | 2026-12-24 | Server S4b: live loop and leader election (M2.2, M2.7) | Wrote failing integration tests, then `startElection` (`pg_try_advisory_lock` on a connection of its own) and `startLive` (one ball a tick, timed from the plan so delays do not add up; reload from the database after any failed store; no pause between rounds); a flaky takeover test showed the killed instance could win the lock back, so the test now models a crash; a planted bug showed the one-leader test was too weak, and strengthened it | Approved the S4b plan |
+| 2026-12-24 | Server S5a: the app and its first routes (M2, section 1) | Wrote failing tests over real HTTP, then the Express app with Helmet, a 10 KB body limit, a request log without headers, the error format, `/api/health`, `/api/matches` and the process entry point; planted two bugs, and both were caught | Agreed to try for the lock every 250 ms; approved express, zod, pino and helmet; split S5 into two parts |

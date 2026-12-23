@@ -1,0 +1,67 @@
+// The app process: migrations, the HTTP API and the live match. npm run dev runs it, watching.
+import pg from "pg";
+import { pino } from "pino";
+import { z } from "zod";
+import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
+import { createPool } from "./db/pool.js";
+import { createApp } from "./http/app.js";
+import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
+
+// Checked once at start, so a missing setting stops the process at once instead of failing later.
+// The values are never logged: DATABASE_URL holds a password.
+const env = z
+  .object({
+    DATABASE_URL: z.string().min(1, "DATABASE_URL is not set: copy .env.example to .env"),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+  })
+  .parse(process.env);
+
+const logger = pino({ level: env.LOG_LEVEL });
+const pool = createPool(env.DATABASE_URL, logger);
+
+// Safe on every instance: migrate() holds an advisory lock, so two never migrate at once.
+const applied = await migrate(pool, MIGRATIONS_DIR);
+if (applied.length > 0) logger.info({ applied }, "migrations applied");
+
+const server = createApp({ pool, logger }).listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, "listening");
+});
+
+const live = startLive({
+  pool,
+  newClient: () => new pg.Client({ connectionString: env.DATABASE_URL }),
+  matchId: "demo",
+  tickMs: LIVE_TICK_MS,
+  electionMs: ELECTION_MS,
+  // Redis comes with the WebSocket hub (M3). Until then a ball is stored and logged only.
+  publish: (ball) => {
+    logger.debug({ seq: ball.seq, round: ball.round }, "ball");
+  },
+  onError: (error) => {
+    logger.error({ err: error }, "live match");
+  },
+});
+
+// A graceful stop hands the lock over at once, instead of after the database notices the session is gone.
+let stopping = false;
+async function shutdown(signal: string): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, "stopping");
+  await live.stop();
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+  });
+  await pool.end();
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    shutdown(signal).catch((error: unknown) => {
+      logger.error({ err: error }, "stop failed");
+      process.exitCode = 1;
+    });
+  });
+}

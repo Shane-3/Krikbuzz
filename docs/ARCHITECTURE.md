@@ -47,7 +47,7 @@ Versions are those published on npm on 22 December 2026.
 | Database | PostgreSQL with `pg` and plain SQL migrations | Correctness here depends on row locks; the SQL should be visible | An ORM would hide the part that matters |
 | Shared state | Redis with `ioredis` | Fan-out between instances; one rate limit for both | |
 | AI | Gemini: `gemini-decision-1` and `gemini-3.5-flash-lite` | Section 7 | One LLM call per ball |
-| Tests | Vitest, Supertest, Playwright | | |
+| Tests | Vitest, Playwright | API tests call a real server on a free port with the built-in `fetch`, so they go through real HTTP with no extra package | Supertest |
 
 ## 3. Code layout
 

@@ -92,7 +92,7 @@ If time runs short, cut in this order: push, voice, PWA, live-written commentary
 
 | Risk | Answer |
 |---|---|
-| A free host sleeps or a quota ends before 31 January | Paid-for server using student credit; usage counted against caps in the database |
+| A free host sleeps or a quota ends before 31 January | A server that is free on AWS until the end of 2027, with a budget alert; usage counted against caps in the database |
 | Free AI limits change without notice | Every AI feature has a non-AI fallback; the feed never waits for AI |
 | Too much code to explain in the interview | Small modules, plain SQL, and an explain-back step for each feature (see CLAUDE.md) |
 | The brand resembles an existing product | Own wordmark, colours and layout; fictional teams and players |

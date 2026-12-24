@@ -14,7 +14,7 @@ flowchart LR
   UI <-->|WebSocket /ws| C
   C --> A1
   C --> A2
-  subgraph Droplet[One server, Docker Compose]
+  subgraph Server[One server, Docker Compose]
     C
     A1[app 1: API, hub, simulator if leader]
     A2[app 2: API, hub, standby]
@@ -234,7 +234,13 @@ Free-tier text may be used by Google to improve its products. Only the message t
 
 ## 9. Deployment
 
-**Choice: one 2 GB DigitalOcean server in Bangalore, with Docker Compose.** It costs $12 a month at list price and is paid from the $200 GitHub Student Pack credit, which is for new DigitalOcean accounts and needs a card or PayPal on file.
+**Choice: one 2 GB AWS `t4g.small` server in Mumbai, with Docker Compose.** AWS gives every account 750 hours of this server free each month until 31 December 2027, and a month has at most 744. The public address and a 20 GB disk are not free: about $7 before tax until 31 January, by estimate.
+
+- The server has an ARM processor, so the image is built for `linux/arm64`.
+- The CPU credit mode is `standard`: under long heavy load the server slows down instead of costing more.
+- A $10 monthly budget sends an email alert. The account is a paid one, so nothing stops a mistake from costing money.
+
+The first plan was DigitalOcean with GitHub Student Pack credit, but that offer ended in 2026.
 
 The usual free tiers were checked against this workload and do not hold until 31 January:
 
@@ -245,7 +251,7 @@ The usual free tiers were checked against this workload and do not hold until 31
 | Neon free | 100 CU-hours a month is about 400 hours at the smallest size. A ball every 2.5 s never lets it sleep, so it stops around 17 January |
 | Serverless functions | The simulator and hub need a process that does not end |
 
-**Fallback, if the credit is not available:** a Render paid web service ($7) and paid PostgreSQL ($6), about $13 a month. This runs one app instance, and G1 is then shown with Docker Compose locally.
+**Fallbacks:** first, the Google Cloud trial ($300 for 90 days, first-time customers only), which runs the same Docker Compose setup. Second, a Render paid web service ($7) and paid PostgreSQL ($6), about $13 a month. This runs one app instance, and G1 is then shown with Docker Compose locally.
 
 Release: GitHub Actions runs the tests, builds an image and pushes it; the server pulls it and restarts app 1, then app 2. Fans reconnect and replay, so a release loses no balls.
 
@@ -297,8 +303,8 @@ Checked 22 December 2026.
 [Flash-Lite free tier, third party](https://www.scriptbyai.com/gemini-api-free-tier-limits/),
 [Decisions API](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions),
 [Decisions API from Node, third party](https://flaviocopes.com/gemini-decisions-api/),
-[DigitalOcean student credit](https://digitalocean.com/github-students),
-[Droplet pricing](https://docs.digitalocean.com/products/droplets/details/pricing/)
+[AWS EC2 FAQ, T4g free trial](https://aws.amazon.com/ec2/faqs/),
+[Google Cloud free trial](https://docs.cloud.google.com/free/docs/free-cloud-features)
 
 ## Appendix A: schema
 

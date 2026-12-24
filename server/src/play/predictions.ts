@@ -19,6 +19,19 @@ export type Outcome =
   | { kind: "locked"; position: Position }
   | { kind: "no_match" };
 
+/** The fan's picks in the round in play, in the order of play, or null if there is no such match. */
+export async function picksOf(pool: pg.Pool, userId: string, matchId: string): Promise<Prediction[] | null> {
+  const match = await pool.query<{ round: number }>("SELECT round FROM matches WHERE id = $1", [matchId]);
+  const round = match.rows[0]?.round;
+  if (round === undefined) return null;
+  const result = await pool.query<Omit<Prediction, "id"> & { id: string }>(
+    `SELECT id, match_id AS "matchId", round, innings, over_no AS over, bucket, status, points
+     FROM predictions WHERE user_id = $1 AND match_id = $2 AND round = $3 ORDER BY innings, over_no`,
+    [userId, matchId, round],
+  );
+  return result.rows.map((row) => ({ ...row, id: Number(row.id) }));
+}
+
 const UNIQUE_VIOLATION = "23505";
 
 /**

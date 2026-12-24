@@ -3,7 +3,7 @@ import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
 import type { Tokens } from "../auth/token.js";
-import { placePrediction, type Pick, type Position } from "../play/predictions.js";
+import { picksOf, placePrediction, type Pick, type Position } from "../play/predictions.js";
 import { requireUser } from "./auth.js";
 import { HttpError } from "./errors.js";
 import { MatchId } from "./params.js";
@@ -34,6 +34,14 @@ export function predictionsRouter(pool: pg.Pool, tokens: Tokens): Router {
       case "no_match":
         throw new HttpError(404, "not_found", "There is no match with this id.");
     }
+  });
+
+  router.get("/:id/predictions/me", async (req, res) => {
+    const user = await requireUser(req, pool, tokens);
+    const matchId = MatchId.safeParse(req.params.id);
+    const predictions = matchId.success ? await picksOf(pool, user.id, matchId.data) : null;
+    if (predictions === null) throw new HttpError(404, "not_found", "There is no match with this id.");
+    res.json({ predictions });
   });
 
   return router;

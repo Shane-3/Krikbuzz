@@ -94,6 +94,31 @@ describe("POST /api/matches/:id/predictions", () => {
   });
 });
 
+describe("GET /api/matches/:id/predictions/me", () => {
+  async function mine(token: string | null, matchId = "demo"): Promise<{ status: number; body: { predictions?: unknown[]; error?: { code: string } } }> {
+    const headers = token === null ? {} : { authorization: `Bearer ${token}` };
+    const response = await fetch(`${app.url}/api/matches/${matchId}/predictions/me`, { headers });
+    return { status: response.status, body: (await response.json()) as { predictions?: unknown[] } };
+  }
+
+  it("returns the fan's own picks in this round, in the order of play, just as they were answered", async () => {
+    expect(await mine(asha)).toEqual({ status: 200, body: { predictions: [] } });
+    const chase = await predict(asha, { innings: 2, over: 0, bucket: "11+" });
+    const first = await predict(asha, { innings: 1, over: 7, bucket: "0-5" });
+    await predict(await tokenFor("ravi"), { innings: 1, over: 7, bucket: "6-10" });
+    expect((await mine(asha)).body.predictions).toEqual([first.body.prediction, chase.body.prediction]);
+
+    await db.pool.query("INSERT INTO rounds (match_id, round) VALUES ('demo', 2)");
+    await db.pool.query("UPDATE matches SET round = 2, innings = 1, over_no = -1");
+    expect((await mine(asha)).body.predictions).toEqual([]);
+  });
+
+  it("needs a login, and a match that exists", async () => {
+    expect((await mine(null)).status).toBe(401);
+    expect((await mine(asha, "no-such-match")).status).toBe(404);
+  });
+});
+
 describe("the lock (M4.1)", () => {
   it.each([
     ["the over in play", [1, 12], { innings: 1, over: 12 }, "Over 13 has started. Predict over 14."],

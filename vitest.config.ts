@@ -8,6 +8,10 @@ export default defineConfig({
   test: {
     include: ["shared/src/**/*.test.ts", "server/src/**/*.test.ts", "tests/integration/**/*.test.ts"],
     globalSetup: ["tests/integration/global-setup.ts"],
+    // Every file shares one PostgreSQL. With one worker for each of 16 cores they mostly waited for each other.
+    maxWorkers: 6,
+    // Longer than the 10 s of waitFor, so a test that hangs says what it was waiting for.
+    testTimeout: 15_000,
     // An empty run must fail, so a missing test folder cannot look like a pass.
     passWithNoTests: false,
   },

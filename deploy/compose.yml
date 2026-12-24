@@ -95,8 +95,10 @@ services:
         while true; do
           file=/backups/krikbuzz-$$(date +%a).dump
           # Under another name until it is complete, so a failed dump never replaces a good one.
-          if pg_dump -Fc -f "$$file.part"; then mv "$$file.part" "$$file"; echo "saved $$file"; else echo "backup failed"; fi
-          sleep 86400 & wait $$!
+          if pg_dump -Fc -f "$$file.part"; then mv "$$file.part" "$$file"; echo "saved $$file"; pause=86400
+          # After a reboot PostgreSQL may not be ready yet, and the next day is too long to wait.
+          else echo "backup failed, trying again in 5 minutes"; pause=300; fi
+          sleep $$pause & wait $$!
         done
     mem_limit: 128m
     logging: *logging

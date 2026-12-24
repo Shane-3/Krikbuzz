@@ -1,9 +1,9 @@
-import { mulberry32, type Random } from "@krikbuzz/shared";
+import { ballMessage, mulberry32, type BallMessage, type Random } from "@krikbuzz/shared";
 import type pg from "pg";
-import { bowl, type StoredBall } from "./bowl.js";
+import { bowl } from "./bowl.js";
 import { startElection } from "./leader.js";
 import { finishRound, rebuildMatch, type LoadedMatch } from "./rounds.js";
-import { applyToMatch, nextDelivery } from "./simulator.js";
+import { applyToMatch, inningsOf, nextDelivery } from "./simulator.js";
 
 /** One ball every 2.5 s: under the 3 s limit, with room for timer drift (ARCHITECTURE.md section 4). */
 export const LIVE_TICK_MS = 2_500;
@@ -18,7 +18,7 @@ export interface LiveOptions {
   /** LIVE_TICK_MS in the app; tests go faster. */
   tickMs: number;
   electionMs: number;
-  publish: (ball: StoredBall) => void | Promise<void>;
+  publish: (ball: BallMessage) => void | Promise<void>;
   onError: (error: unknown) => void;
 }
 
@@ -73,7 +73,7 @@ function startBowling(options: LiveOptions): Bowler {
   let planned = Date.now();
 
   // A publish failure must not fail the tick: the ball is stored, and hubs repair a missed ball (M3.6).
-  async function publish(ball: StoredBall): Promise<void> {
+  async function publish(ball: BallMessage): Promise<void> {
     try {
       await options.publish(ball);
     } catch (error) {
@@ -94,7 +94,9 @@ function startBowling(options: LiveOptions): Bowler {
     // The engine accepts the ball before it is stored, so the database never holds a ball it would reject.
     const match = applyToMatch(current.match, ball);
     try {
-      const stored = await bowl(options.pool, current.lastSeq, { matchId: options.matchId, round: current.round, ...ball }, publish);
+      const stored = await bowl(options.pool, current.lastSeq, { matchId: options.matchId, round: current.round, ...ball }, (b) =>
+        publish(ballMessage(b, inningsOf(match, b.innings))),
+      );
       loaded = { ...current, match, lastSeq: stored.seq };
     } catch (error) {
       // A stale leader, or a commit whose outcome is unknown: the database is the truth, so reload from it.

@@ -60,11 +60,12 @@ shared/src/
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
                innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
-  messages/    ball.ts (the ball message; its score is read from the engine's state); other messages to come
+  messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset);
+               other messages to come
   schemas/     Zod schemas shared with the web app (to come)
 server/src/
   main.ts      the app process: checks settings, migrates, serves the API, runs the live match
-  http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, one file per route group;
+  http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, params.ts, one file per route group;
                auth.ts also has requireUser, which every signed-in route calls
   auth/        password.ts (argon2id), token.ts (JWT: who, never which role), users.ts (the only queries on users)
   match/       bowl.ts (the ball transaction), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
@@ -72,7 +73,8 @@ server/src/
                rounds.ts (rebuild from stored balls, close a round, open the next),
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
   redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
-  live/        hub.ts, replay.ts, bus.ts (Redis), memory.ts (recent balls)
+  live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,
+               bus.ts (Redis), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts

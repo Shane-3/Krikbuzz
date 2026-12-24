@@ -1,8 +1,8 @@
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
-import { mulberry32 } from "@krikbuzz/shared";
-import { storeBall, type StoredBall } from "../../server/src/match/bowl.js";
+import { mulberry32, type BallMessage } from "@krikbuzz/shared";
+import { storeBall } from "../../server/src/match/bowl.js";
 import { rebuildMatch } from "../../server/src/match/rounds.js";
 import { nextDelivery } from "../../server/src/match/simulator.js";
 import { startLive, type Live } from "../../server/src/match/live.js";
@@ -24,7 +24,7 @@ afterEach(async () => {
 /** One app instance: its own pool and lock connection, like a second container. */
 function instance(tickMs = 20) {
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
-  const published: StoredBall[] = [];
+  const published: BallMessage[] = [];
   const errors: unknown[] = [];
   let reachable = true;
   const live = startLive({

@@ -3,17 +3,10 @@ import type pg from "pg";
 import { z } from "zod";
 import { ballsSince } from "../match/feed.js";
 import { HttpError } from "./errors.js";
+import { MatchId, Since } from "./params.js";
 
-const MatchParams = z.object({ id: z.string().min(1).max(64) });
-
-const BallsQuery = z.object({
-  // Digits only: Number() alone would also accept "1e3", " 5" and "0x10". Fifteen digits stay a safe integer.
-  since: z
-    .string()
-    .regex(/^\d{1,15}$/)
-    .transform(Number)
-    .optional(),
-});
+const MatchParams = z.object({ id: MatchId });
+const BallsQuery = z.object({ since: Since.optional() });
 
 interface MatchRow {
   id: string;

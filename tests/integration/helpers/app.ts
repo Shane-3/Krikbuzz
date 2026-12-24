@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { pino } from "pino";
 import { createApp } from "../../../server/src/http/app.js";
+import { createHub, type Hub } from "../../../server/src/live/hub.js";
+import { readReplay, type ReadReplay } from "../../../server/src/live/replay.js";
+import { serveSockets } from "../../../server/src/live/sockets.js";
 import { createRedis } from "../../../server/src/redis/client.js";
 import { createLimiter } from "../../../server/src/redis/rateLimit.js";
 import { logLines, serve, type Served } from "./http.js";
@@ -13,6 +16,7 @@ export const TEST_JWT_SECRET = "test-only-secret-of-32-characters-or-more";
 export const REDIS_DOWN = "redis://127.0.0.1:1";
 
 export interface TestApp extends Served {
+  hub: Hub;
   lines: string[];
 }
 
@@ -30,19 +34,28 @@ export async function testRedis(url = testRedisUrl(), onError: (error: unknown) 
   return redis;
 }
 
-/** The whole app on a free port, with a log the test can read. */
-export async function startTestApp(pool: pg.Pool, redisUrl = testRedisUrl()): Promise<TestApp> {
+/** The whole app on a free port, with a log the test can read. A test can pass its own `read` to act during a replay. */
+export async function startTestApp(
+  pool: pg.Pool,
+  redisUrl = testRedisUrl(),
+  read: ReadReplay = (matchId, since) => readReplay(pool, matchId, since),
+): Promise<TestApp> {
   const { lines, stream } = logLines();
   const logger = pino({ level: "trace" }, stream);
   const onError = (error: unknown) => {
-    logger.error({ err: error }, "redis");
+    logger.error({ err: error }, "fault");
   };
   const redis = await testRedis(redisUrl, onError);
   const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError) }));
+  const hub = createHub(read, onError);
+  const sockets = serveSockets(served.server, hub);
   return {
     url: served.url,
+    server: served.server,
+    hub,
     lines,
     async close() {
+      sockets.close();
       await served.close();
       redis.disconnect();
     },

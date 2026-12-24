@@ -5,6 +5,9 @@ import { z } from "zod";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
+import { createHub } from "./live/hub.js";
+import { readReplay } from "./live/replay.js";
+import { serveSockets } from "./live/sockets.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
 import { createRedis } from "./redis/client.js";
 import { createLimiter } from "./redis/rateLimit.js";
@@ -37,15 +40,23 @@ const server = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: cre
   logger.info({ port: env.PORT }, "listening");
 });
 
+const hub = createHub(
+  (matchId, since) => readReplay(pool, matchId, since),
+  (error) => {
+    logger.error({ err: error }, "replay");
+  },
+);
+const sockets = serveSockets(server, hub);
+
 const live = startLive({
   pool,
   newClient: () => new pg.Client({ connectionString: env.DATABASE_URL }),
   matchId: "demo",
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
-  // Publishing through Redis comes with the WebSocket hub (M3). Until then a ball is stored and logged only.
+  // This reaches only the fans on this instance. Redis will carry it to the others (M3b).
   publish: (ball) => {
-    logger.debug({ seq: ball.seq, round: ball.round }, "ball");
+    hub.publish(ball);
   },
   onError: (error) => {
     logger.error({ err: error }, "live match");
@@ -59,6 +70,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   logger.info({ signal }, "stopping");
   await live.stop();
+  sockets.close();
   await new Promise<void>((resolve) => {
     server.close(() => {
       resolve();

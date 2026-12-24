@@ -1,8 +1,10 @@
 import type { Express } from "express";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 export interface Served {
   url: string;
+  server: Server;
   close(): Promise<void>;
 }
 
@@ -15,6 +17,7 @@ export async function serve(app: Express): Promise<Served> {
   });
   const { port } = server.address() as AddressInfo;
   return {
+    server,
     url: `http://127.0.0.1:${String(port)}`,
     close: () =>
       new Promise<void>((resolve, reject) => {

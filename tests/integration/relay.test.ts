@@ -131,7 +131,7 @@ describe("two instances", { timeout: 30_000 }, () => {
     const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
     const errors: unknown[] = [];
     const onError = (error: unknown) => errors.push(error);
-    const app = await startTestApp(pool, redisUrl, undefined, false);
+    const app = await startTestApp(pool, { redisUrl, sockets: false });
     const publisher = createRedis(redisUrl, onError);
     // Channels are shared by all of Redis, so each test uses its own.
     const realtime = await startRealtime({ server: app.server, pool, redisUrl, publisher, matchId: "demo", channel: `balls:${db.schema}`, onError });

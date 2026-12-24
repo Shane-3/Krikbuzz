@@ -5,6 +5,9 @@ import type { ReadReplay } from "./replay.js";
 /** RFC 6455 codes, and our own from 4000 up. The client reconnects after any but 4400 and 4404. */
 export const CLOSE = { goingAway: 1001, fault: 1011, badRequest: 4400, unknownMatch: 4404 } as const;
 
+/** About 2,000 balls. A client this far behind is not reading, and what waits for it uses the memory of everyone. */
+const MAX_WAITING_BYTES = 1024 * 1024;
+
 /** A ball already turned into JSON, so that is done once and not once for each client. */
 interface Line {
   seq: number;
@@ -41,8 +44,10 @@ export function createHub(read: ReadReplay, onError: (error: unknown) => void): 
       const line: Line = { seq: ball.seq, text: JSON.stringify(ball) };
       for (const client of clients) {
         if (client.matchId !== ball.matchId) continue;
-        if (client.queue === null) sendBall(client, line);
-        else client.queue.push(line);
+        if (client.queue !== null) client.queue.push(line);
+        // No goodbye, as it would wait behind the rest. The client can return and replay (M3.4).
+        else if (client.socket.bufferedAmount > MAX_WAITING_BYTES) client.socket.terminate();
+        else sendBall(client, line);
       }
     },
 

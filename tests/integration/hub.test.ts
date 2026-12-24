@@ -5,7 +5,7 @@ import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { readReplay, type ReadReplay } from "../../server/src/live/replay.js";
 import { ballsSince } from "../../server/src/match/feed.js";
 import { startLive } from "../../server/src/match/live.js";
-import { startTestApp, testRedisUrl, type TestApp } from "./helpers/app.js";
+import { startTestApp, type TestApp } from "./helpers/app.js";
 import { bowlBalls } from "./helpers/bowl-balls.js";
 import { connectFan, type Fan } from "./helpers/fan.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 async function start(read?: ReadReplay): Promise<TestApp> {
-  const app = await startTestApp(db.pool, testRedisUrl(), read);
+  const app = await startTestApp(db.pool, read === undefined ? {} : { read });
   apps.push(app);
   return app;
 }

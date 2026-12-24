@@ -5,7 +5,7 @@ import { pino } from "pino";
 import { createApp } from "../../../server/src/http/app.js";
 import { createHub, type Hub } from "../../../server/src/live/hub.js";
 import { readReplay, type ReadReplay } from "../../../server/src/live/replay.js";
-import { serveSockets } from "../../../server/src/live/sockets.js";
+import { serveSockets, type SocketLimits } from "../../../server/src/live/sockets.js";
 import { createRedis } from "../../../server/src/redis/client.js";
 import { createLimiter } from "../../../server/src/redis/rateLimit.js";
 import { logLines, serve, type Served } from "./http.js";
@@ -34,14 +34,21 @@ export async function testRedis(url = testRedisUrl(), onError: (error: unknown) 
   return redis;
 }
 
-/** The whole app on a free port, with a log the test can read. A test can pass its own `read` to act during a replay. */
-export async function startTestApp(
-  pool: pg.Pool,
-  redisUrl = testRedisUrl(),
-  read: ReadReplay = (matchId, since) => readReplay(pool, matchId, since),
+export interface TestAppOptions {
+  redisUrl?: string;
+  /** A test can pass its own, to act during a replay. */
+  read?: ReadReplay;
   /** False if the test accepts the connections itself. */
-  withSockets = true,
-): Promise<TestApp> {
+  sockets?: SocketLimits | false;
+}
+
+/** The whole app on a free port, with a log the test can read. */
+export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}): Promise<TestApp> {
+  const {
+    redisUrl = testRedisUrl(),
+    read = (matchId: string, since: number) => readReplay(pool, matchId, since),
+    sockets: limits = {},
+  } = options;
   const { lines, stream } = logLines();
   const logger = pino({ level: "trace" }, stream);
   const onError = (error: unknown) => {
@@ -50,7 +57,7 @@ export async function startTestApp(
   const redis = await testRedis(redisUrl, onError);
   const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError) }));
   const hub = createHub(read, onError);
-  const sockets = withSockets ? serveSockets(served.server, hub) : null;
+  const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,
     server: served.server,

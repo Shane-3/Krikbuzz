@@ -106,7 +106,7 @@ describe("login and signup limits (M1.6)", () => {
     const db: TestDb = await createTestDb();
     cleanups.push(() => db.close());
     await migrate(db.pool, MIGRATIONS_DIR);
-    const app = await startTestApp(db.pool, redisUrl);
+    const app = await startTestApp(db.pool, redisUrl === undefined ? {} : { redisUrl });
     cleanups.push(() => app.close());
     return app;
   }

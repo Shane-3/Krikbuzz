@@ -140,8 +140,8 @@ Redis pub/sub does not keep messages. Each hub therefore expects `last + 1`. If 
 
 - A ball is turned into JSON once, not once per client.
 - A client with more than 1 MB waiting is closed; it can return and replay.
-- Ping every 30 s; two missed pongs close the connection.
-- The limit per IP is 300 connections, because the official test opens 50 from one address.
+- Ping every 15 s; after two missed pongs the next ping closes the connection, so a dead one is found within 45 s.
+- The limit per IP is 300 connections on each instance, because the official test opens 50 from one address. The one after that gets HTTP 429 at the handshake.
 
 ### Retention
 

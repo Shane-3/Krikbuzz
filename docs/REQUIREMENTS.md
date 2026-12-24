@@ -58,6 +58,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | An innings ends during an over | The over is scored on the runs made |
 | An innings ends before a predicted over starts | The prediction is void: 0 points, shown as "not bowled" |
 | `demo` loops, but predictions are "one per over" | Each loop is a `round`. Uniqueness includes the round |
+| Who is on the leaderboard? | The first 100 fans with at least one scored prediction, 0 points included. Admins are left out, because they can bowl |
 | Leaderboard period | All rounds by default; `?round=current` for this match |
 | Byes or leg byes off a no-ball | `extraType` is `no_ball`, `byeType` says which. The bowler is charged the 1 no-ball run only |
 | Who takes strike after a catch | The new batter, as Law 18.11 says, unless the over has just ended |

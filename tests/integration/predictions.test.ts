@@ -1,11 +1,10 @@
 import { randomInt } from "node:crypto";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createTokens } from "../../server/src/auth/token.js";
-import { createUser } from "../../server/src/auth/users.js";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { lastSeq, storeBall } from "../../server/src/match/bowl.js";
-import { startTestApp, TEST_JWT_SECRET, type TestApp } from "./helpers/app.js";
+import { startTestApp, type TestApp } from "./helpers/app.js";
+import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 import { waitFor } from "./helpers/wait.js";
 
@@ -22,18 +21,14 @@ beforeEach(async () => {
   db = await createTestDb();
   await migrate(db.pool, MIGRATIONS_DIR);
   app = await startTestApp(db.pool);
-  asha = await newFan("asha");
+  asha = await tokenFor("asha");
 });
 afterEach(async () => {
   await app.close();
   await db.close();
 });
 
-/** A signed-in fan's token. No password is hashed, because these tests do not log in. */
-async function newFan(name: string): Promise<string> {
-  const user = await createUser(db.pool, `${name}@example.com`, name, "no password");
-  return createTokens(TEST_JWT_SECRET).sign(user?.id ?? "");
-}
+const tokenFor = async (name: string) => (await newFan(db.pool, name)).token;
 
 async function predict(token: string | null, body: unknown, matchId = "demo"): Promise<Answer> {
   const response = await fetch(`${app.url}/api/matches/${matchId}/predictions`, {
@@ -48,7 +43,7 @@ async function predict(token: string | null, body: unknown, matchId = "demo"): P
 async function startOver(innings: 1 | 2, over: number): Promise<void> {
   const d = { batter: "A", nonStriker: "B", bowler: "C", runs: { bat: 1, extras: 0 }, extraType: null, byeType: null, wicket: null };
   const seq = await lastSeq(db.pool, "demo");
-  await storeBall(db.pool, seq, { matchId: "demo", round: 1, innings, over, delivery: 1, d, shot: null, zone: null });
+  await storeBall(db.pool, seq, { matchId: "demo", round: 1, innings, over, delivery: 1, d, shot: null, zone: null, overEnd: null });
 }
 
 async function stored(): Promise<number> {
@@ -154,7 +149,7 @@ describe("the lock (M4.1)", () => {
           WHERE innings = NEW.innings AND over_no = NEW.over_no;
         RETURN NEW; END $$;
       CREATE TRIGGER note BEFORE INSERT ON balls FOR EACH ROW EXECUTE FUNCTION note()`);
-    const fans = await Promise.all(["b", "c", "d", "e", "f", "g"].map(newFan));
+    const fans = await Promise.all(["b", "c", "d", "e", "f", "g"].map(tokenFor));
     const statuses: number[] = [];
     for (const innings of [1, 2] as const) {
       for (let over = 0; over < 20; over++) {
@@ -192,7 +187,7 @@ describe("one prediction for each over (M4.2)", () => {
     await predict(asha, { innings: 1, over: 5, bucket: "6-10" });
     const { status, body } = await predict(asha, { innings: 1, over: 5, bucket: "11+" });
     expect([status, body.error?.code]).toEqual([409, "already_predicted"]);
-    expect((await predict(await newFan("ravi"), { innings: 1, over: 5, bucket: "11+" })).status).toBe(201);
+    expect((await predict(await tokenFor("ravi"), { innings: 1, over: 5, bucket: "11+" })).status).toBe(201);
     const picks = await db.pool.query<{ bucket: string }>("SELECT bucket FROM predictions ORDER BY id");
     expect(picks.rows.map((row) => row.bucket)).toEqual(["6-10", "11+"]);
   });

@@ -4,7 +4,7 @@ import { bowl } from "./bowl.js";
 import { startElection } from "./leader.js";
 import { dropOldRounds } from "./retention.js";
 import { finishRound, rebuildMatch, type LoadedMatch } from "./rounds.js";
-import { applyToMatch, inningsOf, nextDelivery } from "./simulator.js";
+import { applyToMatch, inningsOf, nextDelivery, overEndOf } from "./simulator.js";
 
 /** One ball every 2.5 s: under the 3 s limit, with room for timer drift (ARCHITECTURE.md section 4). */
 export const LIVE_TICK_MS = 2_500;
@@ -97,9 +97,8 @@ function startBowling(options: LiveOptions): Bowler {
     // The engine accepts the ball before it is stored, so the database never holds a ball it would reject.
     const match = applyToMatch(current.match, ball);
     try {
-      const stored = await bowl(options.pool, current.lastSeq, { matchId: options.matchId, round: current.round, ...ball }, (b) =>
-        publish(ballMessage(b, inningsOf(match, b.innings))),
-      );
+      const placed = { matchId: options.matchId, round: current.round, ...ball, overEnd: overEndOf(match, ball.innings) };
+      const stored = await bowl(options.pool, current.lastSeq, placed, (b) => publish(ballMessage(b, inningsOf(match, b.innings))));
       loaded = { ...current, match, lastSeq: stored.seq };
     } catch (error) {
       // A stale leader, or a commit whose outcome is unknown: the database is the truth, so reload from it.

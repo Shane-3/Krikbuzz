@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { lastSeq, storeBall } from "../../server/src/match/bowl.js";
 import { finishRound, rebuildMatch, teamsForRound } from "../../server/src/match/rounds.js";
-import { applyToMatch, newMatch, nextDelivery, type MatchState } from "../../server/src/match/simulator.js";
+import { applyToMatch, newMatch, nextDelivery, overEndOf, type MatchState } from "../../server/src/match/simulator.js";
 import { FALCONS, MARINERS } from "../../server/src/match/teams.js";
+import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 
 let db: TestDb;
@@ -24,9 +25,9 @@ async function playAndStore(stop: (m: MatchState) => boolean, seed = 11): Promis
   let seq = await lastSeq(db.pool, "demo");
   while (!stop(match)) {
     const ball = nextDelivery(match, rand);
-    await storeBall(db.pool, seq, { matchId: "demo", round: 1, ...ball });
-    seq++;
     match = applyToMatch(match, ball);
+    await storeBall(db.pool, seq, { matchId: "demo", round: 1, ...ball, overEnd: overEndOf(match, ball.innings) });
+    seq++;
   }
   return match;
 }
@@ -88,6 +89,18 @@ describe("finishing a round", () => {
     expect(rebuilt.match).toEqual(newMatch(FALCONS, MARINERS));
   });
 
+  it("voids a prediction of that round that was left open, and no other", async () => {
+    const played = await playAndStore((m) => m.ended);
+    const { id } = await newFan(db.pool, "asha");
+    await db.pool.query(
+      "INSERT INTO predictions (user_id, match_id, round, innings, over_no, bucket) VALUES ($1, 'demo', 1, 1, 0, '0-5'), ($1, 'demo', 2, 1, 0, '0-5')",
+      [id],
+    );
+    await finishRound(db.pool, "demo", 1, played);
+    const left = await db.pool.query("SELECT round, status FROM predictions ORDER BY round");
+    expect(left.rows).toEqual([{ round: 1, status: "void" }, { round: 2, status: "open" }]);
+  });
+
   it("is repaired on rebuild if the process stopped between the last ball and finishing the round", async () => {
     const played = await playAndStore((m) => m.ended);
     const rebuilt = await rebuildMatch(db.pool, "demo");
@@ -104,7 +117,7 @@ describe("finishing a round", () => {
     // Round 2 starts: its first ball moves the match to over 0.
     const next = await rebuildMatch(db.pool, "demo");
     const ball = nextDelivery(next.match, mulberry32(1));
-    await storeBall(db.pool, next.lastSeq, { matchId: "demo", round: 2, ...ball });
+    await storeBall(db.pool, next.lastSeq, { matchId: "demo", round: 2, ...ball, overEnd: null });
 
     // A late repeat must not put the match back before over 0, which would reopen predictions.
     await finishRound(db.pool, "demo", 1, played);

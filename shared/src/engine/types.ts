@@ -76,6 +76,8 @@ export interface InningsState {
   runs: number;
   wickets: number;
   legalBalls: number;
+  /** All runs of the over in progress. Between overs, those of the over that has just ended. */
+  overRuns: number;
   /** Keyed by name, in the order the batters came in. */
   batters: Record<string, BatterFigures>;
   bowlers: Record<string, BowlerFigures>;

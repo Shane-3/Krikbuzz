@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Delivery } from "./types.js";
 import { applyBall, emptyInnings, formatOvers, isLegal, runRate, totalRuns } from "./score.js";
-import { delivery } from "./test-fixtures.js";
+import { delivery, dotOver } from "./test-fixtures.js";
 
 // The seven kinds of delivery from the extras table, with total and legality.
 const kinds: { name: string; d: Delivery; total: number; legal: boolean }[] = [
@@ -86,6 +86,25 @@ describe("overs count legal balls only (M2.4)", () => {
     state = applyBall(state, delivery({ batter: "Pereira", nonStriker: "Vettath" }));
     expect(formatOvers(state.legalBalls)).toBe("0.1");
     expect(state.runs).toBe(3);
+  });
+});
+
+describe("runs in the over", () => {
+  it("adds up every run, extras included, and keeps the total until the next over starts", () => {
+    let state = applyBall(emptyInnings(), delivery({ runs: { bat: 0, extras: 5 }, extraType: "wide" }));
+    state = applyBall(state, delivery({ runs: { bat: 4, extras: 1 }, extraType: "no_ball" }));
+    state = applyBall(state, delivery({ runs: { bat: 0, extras: 2 }, extraType: "bye" }));
+    expect(state.overRuns).toBe(12);
+    for (let i = 0; i < 5; i++) state = applyBall(state, delivery({}));
+    expect(formatOvers(state.legalBalls)).toBe("1.0");
+    expect(state.overRuns).toBe(12);
+  });
+
+  it("starts again from 0 with each over", () => {
+    let state = applyBall(emptyInnings(), delivery({ runs: { bat: 6, extras: 0 } }));
+    for (let i = 0; i < 5; i++) state = applyBall(state, delivery({}));
+    state = dotOver(state, "Rane");
+    expect([state.runs, state.overRuns]).toEqual([6, 0]);
   });
 });
 

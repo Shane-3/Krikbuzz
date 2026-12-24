@@ -11,6 +11,7 @@ import {
   type Random,
   type WicketKind,
 } from "@krikbuzz/shared";
+import type { OverEnd } from "./bowl.js";
 import { pickWeighted, SHOTS, type Outcome, type Phase, OUTCOMES, WICKET_CHANCE, WICKET_KINDS } from "./odds.js";
 import type { Team } from "./teams.js";
 
@@ -92,6 +93,14 @@ export function inningsOf(match: MatchState, innings: 1 | 2): InningsState {
   if (innings === match.innings) return match.current;
   if (innings === 1 && match.first !== null) return match.first;
   throw new Error(`innings ${String(innings)} has not started`);
+}
+
+/** Set if the ball just applied ended its over, or ended the innings part way through one. */
+export function overEndOf(match: MatchState, innings: 1 | 2): OverEnd | null {
+  const inningsEnded = match.ended || match.innings !== innings;
+  const played = inningsOf(match, innings);
+  if (!inningsEnded && played.bowling.current !== null) return null;
+  return { runs: played.overRuns, inningsEnded };
 }
 
 function phaseOf(legalBalls: number): Phase {

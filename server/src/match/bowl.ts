@@ -1,5 +1,13 @@
-import { isLegal, type Delivery, type WicketKind } from "@krikbuzz/shared";
+import { isLegal, OVERS_PER_INNINGS, type Delivery, type WicketKind } from "@krikbuzz/shared";
 import type pg from "pg";
+import { scoreOver } from "../play/scoring.js";
+
+/** What the engine says when a ball ends its over. */
+export interface OverEnd {
+  /** All runs of the over. */
+  runs: number;
+  inningsEnded: boolean;
+}
 
 /** A delivery and where it sits in the match. The engine has already accepted it. */
 export interface BallToStore {
@@ -13,6 +21,8 @@ export interface BallToStore {
   d: Delivery;
   shot: string | null;
   zone: string | null;
+  /** Null while the over goes on. Required, so no caller can store a ball and forget the predictions. */
+  overEnd: OverEnd | null;
 }
 
 export interface StoredBall extends BallToStore {
@@ -44,7 +54,10 @@ export async function bowl(
   return stored;
 }
 
-/** One transaction: move the match on by exactly one seq and insert the ball with that seq (M2.2). */
+/**
+ * One transaction: move the match on by exactly one seq, insert the ball with that seq (M2.2), and score the
+ * predictions if the over has ended (M4.4).
+ */
 export async function storeBall(pool: pg.Pool, expectedSeq: number, ball: BallToStore): Promise<StoredBall> {
   const client = await pool.connect();
   try {
@@ -55,7 +68,7 @@ export async function storeBall(pool: pg.Pool, expectedSeq: number, ball: BallTo
       `UPDATE matches SET last_seq = last_seq + 1, round = $3, innings = $4, over_no = $5
        WHERE id = $1 AND last_seq = $2
        RETURNING last_seq`,
-      [ball.matchId, expectedSeq, ball.round, ball.innings, ball.over],
+      [ball.matchId, expectedSeq, ball.round, ...positionAfter(ball)],
     );
     const row = moved.rows[0];
     if (row === undefined) throw new StaleLeaderError(ball.matchId, expectedSeq);
@@ -90,6 +103,7 @@ export async function storeBall(pool: pg.Pool, expectedSeq: number, ball: BallTo
         ball.zone,
       ],
     );
+    if (ball.overEnd !== null) await scoreOver(client, { ...ball, ...ball.overEnd });
     await client.query("COMMIT");
     return { ...ball, seq, ts: (inserted.rows[0]?.created_at ?? new Date()).toISOString() };
   } catch (error) {
@@ -98,6 +112,15 @@ export async function storeBall(pool: pg.Pool, expectedSeq: number, ball: BallTo
   } finally {
     client.release();
   }
+}
+
+/**
+ * The innings and the last over that no prediction may be made for any more. An innings that ends early closes
+ * all its overs at once; waiting for the next ball would accept picks for overs that will never be bowled.
+ */
+function positionAfter({ innings, over, overEnd }: BallToStore): [innings: number, over: number] {
+  if (overEnd?.inningsEnded !== true) return [innings, over];
+  return innings === 1 ? [2, -1] : [2, OVERS_PER_INNINGS - 1];
 }
 
 /** Where the match stands in the database. A restarted process starts from here, not from memory. */

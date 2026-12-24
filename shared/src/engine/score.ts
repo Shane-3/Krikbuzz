@@ -16,6 +16,7 @@ export function emptyInnings(target: number | null = null): InningsState {
     runs: 0,
     wickets: 0,
     legalBalls: 0,
+    overRuns: 0,
     batters: {},
     bowlers: {},
     extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
@@ -50,6 +51,8 @@ export function applyBall(state: InningsState, d: Delivery): InningsState {
     runs: state.runs + totalRuns(d),
     wickets: state.wickets + (d.wicket === null ? 0 : 1),
     legalBalls,
+    // No current bowler means this ball starts an over.
+    overRuns: (state.bowling.current === null ? 0 : state.overRuns) + totalRuns(d),
     batters: updateBatters(state.batters, d),
     bowlers: updateBowlers(state.bowlers, d, legal),
     extras: updateExtras(state.extras, d),

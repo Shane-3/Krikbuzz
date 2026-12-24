@@ -62,6 +62,7 @@ shared/src/
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
                innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
+  play/        points.ts (buckets and points)
   messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
                prediction.ts (the buckets and a prediction);
                other messages to come
@@ -79,7 +80,7 @@ server/src/
   live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,
                bus.ts (balls from Redis), relay.ts (puts them in order and reads lost ones from PostgreSQL),
                realtime.ts (joins these together), memory.ts (recent balls)
-  play/        predictions.ts, leaderboard.ts
+  play/        predictions.ts, scoring.ts (points, inside the ball transaction), leaderboard.ts
   chat/        chat.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
@@ -191,6 +192,8 @@ RETURNING id;
 ```
 
 If the over is starting at that moment, the insert waits, checks again after the ball commits, and inserts nothing. The API then answers 409. No clocks are compared.
+
+The ball that ends an over scores its predictions in the same transaction, so points and ball are stored together or not at all. The ball that ends an innings early also moves the position to innings 2, over -1 (or past the last over, in a chase). That closes the overs that will never be bowled, and their predictions become void.
 
 ## 7. AI
 

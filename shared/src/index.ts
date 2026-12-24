@@ -11,3 +11,4 @@ export * from "./engine/result.js";
 export * from "./messages/ball.js";
 export * from "./messages/live.js";
 export * from "./messages/prediction.js";
+export * from "./play/points.js";

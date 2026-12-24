@@ -1,11 +1,13 @@
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
-import { mulberry32, type BallMessage } from "@krikbuzz/shared";
+import { bucketOf, mulberry32, pointsFor, type BallMessage } from "@krikbuzz/shared";
 import { storeBall } from "../../server/src/match/bowl.js";
 import { rebuildMatch } from "../../server/src/match/rounds.js";
-import { nextDelivery } from "../../server/src/match/simulator.js";
+import { applyToMatch, nextDelivery, overEndOf } from "../../server/src/match/simulator.js";
 import { startLive, type Live } from "../../server/src/match/live.js";
+import { placePrediction } from "../../server/src/play/predictions.js";
+import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 import { waitFor } from "./helpers/wait.js";
 
@@ -82,6 +84,16 @@ describe("the live match", { timeout: 40_000 }, () => {
     expect(a.errors).toEqual([]);
   });
 
+  it("scores the predictions for an over as it ends (M4.4)", async () => {
+    const { id } = await newFan(db.pool, "asha");
+    await placePrediction(db.pool, id, "demo", { innings: 1, over: 0, bucket: "6-10" });
+    const a = instance(5);
+    await waitFor("over 1 to start", () => a.published.some((b) => b.over === 1));
+    const runs = a.published.filter((b) => b.over === 0).reduce((sum, b) => sum + b.runs.total, 0);
+    const row = await db.pool.query("SELECT status, points FROM predictions");
+    expect(row.rows).toEqual([{ status: "scored", points: pointsFor("6-10", bucketOf(runs)) }]);
+  });
+
   it("reloads from the database and carries on when another writer stores a ball in between", async () => {
     const a = instance();
     await waitFor("5 balls", () => a.published.length >= 5);
@@ -91,7 +103,12 @@ describe("the live match", { timeout: 40_000 }, () => {
       const current = await rebuildMatch(db.pool, "demo");
       const ball = nextDelivery(current.match, mulberry32(99));
       try {
-        await storeBall(db.pool, current.lastSeq, { matchId: "demo", round: current.round, ...ball });
+        await storeBall(db.pool, current.lastSeq, {
+          matchId: "demo",
+          round: current.round,
+          ...ball,
+          overEnd: overEndOf(applyToMatch(current.match, ball), ball.innings),
+        });
         return true;
       } catch {
         return false;

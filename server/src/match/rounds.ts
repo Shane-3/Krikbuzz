@@ -63,6 +63,8 @@ export async function finishRound(pool: pg.Pool, matchId: string, round: number,
     }
     await client.query("INSERT INTO rounds (match_id, round) VALUES ($1, $2) ON CONFLICT DO NOTHING", [matchId, round + 1]);
     await client.query("UPDATE matches SET round = $2, innings = 1, over_no = -1 WHERE id = $1", [matchId, round + 1]);
+    // Every over was scored with its last ball, so none should be left. If one is, it must not stay open for ever.
+    await client.query("UPDATE predictions SET status = 'void' WHERE match_id = $1 AND round <= $2 AND status = 'open'", [matchId, round]);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");

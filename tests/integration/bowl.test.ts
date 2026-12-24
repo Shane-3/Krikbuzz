@@ -16,7 +16,7 @@ afterEach(async () => {
 
 /** The n-th delivery of the first over, round 1, unless told otherwise. */
 function ballAt(n: number, overrides: Partial<BallToStore> = {}): BallToStore {
-  return { matchId: "demo", round: 1, innings: 1, over: 0, delivery: n, d: delivery({}), shot: null, zone: null, ...overrides };
+  return { matchId: "demo", round: 1, innings: 1, over: 0, delivery: n, d: delivery({}), shot: null, zone: null, overEnd: null, ...overrides };
 }
 
 async function storedSeqs(): Promise<number[]> {

@@ -61,6 +61,10 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | Byes or leg byes off a no-ball | `extraType` is `no_ball`, `byeType` says which. The bowler is charged the 1 no-ball run only |
 | Who takes strike after a catch | The new batter, as Law 18.11 says, unless the over has just ended |
 | Which end is empty after a run out | The end of the batter run out, after strike changes for the runs completed. The delivery does not record where the run out happened |
+| What does `hello` carry? | `matchId` and `ballSeq`, the latest ball, so a client knows when it has caught up |
+| `since` is missing | It counts as 0, on REST and on WebSocket |
+| `since` is ahead of the match | WebSocket sends `reset`, then every ball. It means the database was started again |
+| `since` is not a whole number | REST answers 400. WebSocket closes with 4400 |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |
 | `since` older than retained balls | REST returns all retained balls plus `"truncated": true`; WebSocket sends `reset` first |
 

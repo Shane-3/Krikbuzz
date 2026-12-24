@@ -10,3 +10,4 @@ export * from "./util/random.js";
 export * from "./engine/result.js";
 export * from "./messages/ball.js";
 export * from "./messages/live.js";
+export * from "./messages/prediction.js";

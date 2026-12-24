@@ -52,6 +52,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | Is `over` counted from 0 or 1? | From 0, matching the notation 12.3. The interface says "over 13" |
 | What does `ball` count? | Every delivery in the over, from 1, wides and no-balls included, so no two balls of an over share a number. `score.overs` counts legal balls only |
 | Which overs can be predicted? | The API accepts any over of the current match that has not started. The interface offers only the next one |
+| A prediction for an unknown match | 404, as for its balls and leaderboard |
 | "3 for the next one" | 3 points for a bucket directly beside the right one: `0-5` against `6-10`, or `6-10` against `11+` |
 | Runs in an over | All runs, extras included |
 | An innings ends during an over | The over is scored on the runs made |

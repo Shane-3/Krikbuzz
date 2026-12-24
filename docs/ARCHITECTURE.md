@@ -62,7 +62,8 @@ shared/src/
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
                innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
-  messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset);
+  messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
+               prediction.ts (the buckets and a prediction);
                other messages to come
   schemas/     Zod schemas shared with the web app (to come)
 server/src/

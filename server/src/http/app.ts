@@ -7,6 +7,7 @@ import type { Limiter } from "../redis/rateLimit.js";
 import { authRouter } from "./auth.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
+import { predictionsRouter } from "./predictions.js";
 
 export interface AppOptions {
   pool: pg.Pool;
@@ -29,8 +30,9 @@ export function createApp({ pool, logger, jwtSecret, limiter }: AppOptions): Exp
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
-  app.use("/api", authRouter(pool, createTokens(jwtSecret), limiter));
-  app.use("/api/matches", matchesRouter(pool));
+  const tokens = createTokens(jwtSecret);
+  app.use("/api", authRouter(pool, tokens, limiter));
+  app.use("/api/matches", matchesRouter(pool), predictionsRouter(pool, tokens));
 
   app.use((_req, _res, next) => {
     next(new HttpError(404, "not_found", "There is nothing at this address."));

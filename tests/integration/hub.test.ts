@@ -128,7 +128,7 @@ describe("200 random reconnects during a live match (M3.3)", { timeout: 40_000 }
     const fans = await Promise.all(Array.from({ length: 20 }, reconnectingFan));
     await live.stop();
 
-    const stored = (await ballsSince(db.pool, "demo", 0)) ?? [];
+    const stored = (await ballsSince(db.pool, "demo", 0))?.balls ?? [];
     for (const seen of fans) expect(seen).toEqual(stored.slice(0, seen.length));
     expect(errors).toEqual([]);
   });

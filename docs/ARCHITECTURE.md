@@ -145,7 +145,7 @@ Redis pub/sub does not keep messages. Each hub therefore expects `last + 1`. If 
 
 ### Retention
 
-34,560 balls a day would make `since=0` enormous. The last 6 rounds are kept, about 1,400 balls or one hour. Older rounds keep their final scorecard in `rounds`. A fan away for longer gets `reset` and then every retained ball.
+34,560 balls a day would make `since=0` enormous. The last 6 rounds are kept, the one in play included: about 1,400 balls or one hour. When a round ends, the leader deletes the balls of older ones, whole rounds at a time, without holding up the next ball. Older rounds keep their final scorecard in `rounds`. A fan away for longer gets `reset` and then every retained ball.
 
 ## 6. Data model
 

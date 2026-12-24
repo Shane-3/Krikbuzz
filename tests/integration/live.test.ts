@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 /** One app instance: its own pool and lock connection, like a second container. */
-function instance(tickMs = 20) {
+function instance(tickMs = 20, keptRounds = 6) {
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
   const published: BallMessage[] = [];
   const errors: unknown[] = [];
@@ -38,6 +38,7 @@ function instance(tickMs = 20) {
     lockName: `simulator:${db.schema}`,
     tickMs,
     electionMs: 20,
+    keptRounds,
     publish: (ball) => {
       published.push(ball);
     },
@@ -102,8 +103,8 @@ describe("the live match", { timeout: 40_000 }, () => {
     expect(consecutive(await storedSeqs())).toBe(true);
   });
 
-  it("rolls straight into the next round when a match ends (M2.7)", async () => {
-    const a = instance(1);
+  it("rolls straight into the next round when a match ends, and drops the rounds it does not keep (M2.7)", async () => {
+    const a = instance(1, 1);
     await waitFor("round 2 to start", () => a.published.some((b) => b.round === 2), 30_000);
     await a.live.stop();
 
@@ -115,7 +116,24 @@ describe("the live match", { timeout: 40_000 }, () => {
     // No pause at the break: the gap is a tick plus database time, far below the 2.5 s of a live tick.
     const gap = Date.parse(firstOfRound2?.ts ?? "") - Date.parse(lastOfRound1?.ts ?? "");
     expect(gap).toBeLessThan(500);
+    expect(await storedSeqs()).toEqual(a.published.filter((b) => b.round === 2).map((b) => b.seq));
     expect(a.errors).toEqual([]);
+  });
+
+  it("bowls on without a pause while old balls are removed, even if that is slow and then fails", async () => {
+    await db.pool.query(`
+      CREATE FUNCTION fail_slowly() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN PERFORM pg_sleep(1.5); RAISE EXCEPTION 'the disk is full'; END $$;
+      CREATE TRIGGER fail_slowly BEFORE DELETE ON balls EXECUTE FUNCTION fail_slowly()`);
+    const a = instance(1, 1);
+    await waitFor("the failure to be reported", () => a.errors.length > 0, 30_000);
+    const times = a.published.map((b) => Date.parse(b.ts));
+    await a.live.stop();
+
+    expect(a.published.filter((b) => b.round === 2).length).toBeGreaterThan(10);
+    expect(Math.max(...times.slice(1).map((time, i) => time - (times[i] ?? time)))).toBeLessThan(500);
+    expect(a.errors.map(String)).toEqual([expect.stringContaining("the disk is full")]);
+    expect(consecutive(await storedSeqs())).toBe(true);
   });
 });
 

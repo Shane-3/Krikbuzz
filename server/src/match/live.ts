@@ -2,6 +2,7 @@ import { ballMessage, mulberry32, type BallMessage, type Random } from "@krikbuz
 import type pg from "pg";
 import { bowl } from "./bowl.js";
 import { startElection } from "./leader.js";
+import { dropOldRounds } from "./retention.js";
 import { finishRound, rebuildMatch, type LoadedMatch } from "./rounds.js";
 import { applyToMatch, inningsOf, nextDelivery } from "./simulator.js";
 
@@ -18,6 +19,8 @@ export interface LiveOptions {
   /** LIVE_TICK_MS in the app; tests go faster. */
   tickMs: number;
   electionMs: number;
+  /** KEPT_ROUNDS unless a test asks for fewer. */
+  keptRounds?: number;
   publish: (ball: BallMessage) => void | Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -107,6 +110,8 @@ function startBowling(options: LiveOptions): Bowler {
       // No pause: the next tick bowls the first ball of the next round.
       await finishRound(options.pool, options.matchId, current.round, match);
       loaded = await load();
+      // Not awaited: the next ball must not wait for this, and a failure is made good at the next round's end.
+      void dropOldRounds(options.pool, options.matchId, loaded.round, options.keptRounds).catch(options.onError);
     }
   }
 

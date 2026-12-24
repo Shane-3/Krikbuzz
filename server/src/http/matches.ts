@@ -39,9 +39,9 @@ export function matchesRouter(pool: pg.Pool): Router {
     const query = BallsQuery.safeParse(req.query);
     if (!query.success) throw new HttpError(400, "invalid", "since must be a whole number of 0 or more.");
     const params = MatchParams.safeParse(req.params);
-    const balls = params.success ? await ballsSince(pool, params.data.id, query.data.since ?? 0) : null;
-    if (balls === null) throw new HttpError(404, "not_found", "There is no match with this id.");
-    res.json({ balls });
+    const feed = params.success ? await ballsSince(pool, params.data.id, query.data.since ?? 0) : null;
+    if (feed === null) throw new HttpError(404, "not_found", "There is no match with this id.");
+    res.json(feed.truncated ? { balls: feed.balls, truncated: true } : { balls: feed.balls });
   });
 
   return router;

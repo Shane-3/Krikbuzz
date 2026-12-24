@@ -6,7 +6,7 @@ import type { ReadReplay } from "./replay.js";
 export const CLOSE = { goingAway: 1001, fault: 1011, badRequest: 4400, unknownMatch: 4404 } as const;
 
 /** About 2,000 balls. A client this far behind is not reading, and what waits for it uses the memory of everyone. */
-const MAX_WAITING_BYTES = 1024 * 1024;
+export const MAX_WAITING_BYTES = 1024 * 1024;
 
 /** A ball already turned into JSON, so that is done once and not once for each client. */
 interface Line {

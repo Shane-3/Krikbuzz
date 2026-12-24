@@ -30,7 +30,7 @@ const NEVER_MS = 3_600_000;
 
 describe("the relay", () => {
   type Read = (since: number) => Promise<BallMessage[]>;
-  const fromDatabase: Read = async (since) => (await ballsSince(db.pool, "demo", since)) ?? [];
+  const fromDatabase: Read = async (since) => (await ballsSince(db.pool, "demo", since))?.balls ?? [];
 
   async function start(pollMs: number, read: Read = fromDatabase) {
     const delivered: BallMessage[] = [];
@@ -166,7 +166,7 @@ describe("two instances", { timeout: 30_000 }, () => {
   /** The fan has every ball from 1, once each, just as the database would replay them. */
   async function expectComplete(fan: Fan): Promise<void> {
     const balls = fan.balls();
-    expect(balls).toEqual(((await ballsSince(db.pool, "demo", 0)) ?? []).slice(0, balls.length));
+    expect(balls).toEqual(((await ballsSince(db.pool, "demo", 0))?.balls ?? []).slice(0, balls.length));
   }
   function slowestMs(fan: Fan, after: number): number {
     return Math.max(...fan.arrivals().filter((a) => a.seq > after).map((a) => a.delayMs));

@@ -15,12 +15,18 @@ interface FeedRow extends BallRow {
   created_at: Date;
 }
 
+export interface Feed {
+  balls: BallMessage[];
+  /** True if balls after `since` have been deleted, so `balls` does not carry on from it. */
+  truncated: boolean;
+}
+
 /**
- * Every ball after `since`, as ball messages in seq order, or null if there is no such match.
+ * Every stored ball after `since`, as ball messages in seq order, or null if there is no such match.
  * The balls table holds no score, so each round needed is run through the engine from its first
  * ball, and only the balls after `since` are returned.
  */
-export async function ballsSince(pool: pg.Pool, matchId: string, since: number): Promise<BallMessage[] | null> {
+export async function ballsSince(pool: pg.Pool, matchId: string, since: number): Promise<Feed | null> {
   const known = await pool.query("SELECT 1 FROM matches WHERE id = $1", [matchId]);
   if (known.rowCount === 0) return null;
 
@@ -29,7 +35,7 @@ export async function ballsSince(pool: pg.Pool, matchId: string, since: number):
     [matchId, since],
   );
   const fromRound = first.rows[0]?.round;
-  if (fromRound === undefined) return [];
+  if (fromRound === undefined) return { balls: [], truncated: false };
 
   const rows = await pool.query<FeedRow>(
     `SELECT seq, round, innings, over_no, delivery, shot, zone, created_at, ${BALL_ROW_COLUMNS}
@@ -58,5 +64,8 @@ export async function ballsSince(pool: pg.Pool, matchId: string, since: number):
       ),
     );
   }
-  return messages;
+  // Seq has no holes, so a first ball that is not since + 1 means the ones between are gone. This looks at the
+  // balls that were read, so a round deleted between the two queries counts too.
+  const firstSeq = messages[0]?.seq;
+  return { balls: messages, truncated: firstSeq !== undefined && firstSeq > since + 1 };
 }

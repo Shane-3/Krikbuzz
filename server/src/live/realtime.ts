@@ -36,7 +36,7 @@ export async function startRealtime(options: RealtimeOptions): Promise<Realtime>
   const hub = createHub((id, since) => readReplay(pool, id, since), onError);
   const relay = await startRelay({
     latest: () => lastSeq(pool, matchId),
-    read: async (since) => (await ballsSince(pool, matchId, since)) ?? [],
+    read: async (since) => (await ballsSince(pool, matchId, since))?.balls ?? [],
     deliver: (ball) => {
       hub.publish(ball);
     },

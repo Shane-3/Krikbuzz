@@ -5,7 +5,7 @@ import { ballsSince } from "../match/feed.js";
 export interface Replay {
   /** The latest ball when the balls were read. */
   latest: number;
-  /** True if `since` was ahead of the match, so `balls` starts from the beginning instead. */
+  /** True if `balls` does not carry on from `since`, so the client must forget what it has. */
   reset: boolean;
   balls: BallMessage[];
 }
@@ -20,8 +20,9 @@ export async function readReplay(pool: pg.Pool, matchId: string, since: number):
   const lastSeq = Number(row.last_seq);
   // A ball is stored before it is sent, so no client is ahead of the database unless the database was
   // started again. Every live ball would then look old to it, and it would show nothing.
-  const reset = since > lastSeq;
-  const balls = (await ballsSince(pool, matchId, reset ? 0 : since)) ?? [];
+  const ahead = since > lastSeq;
+  const feed = await ballsSince(pool, matchId, ahead ? 0 : since);
+  const balls = feed?.balls ?? [];
   // A ball may have been stored between the two reads.
-  return { latest: Math.max(lastSeq, balls.at(-1)?.seq ?? 0), reset, balls };
+  return { latest: Math.max(lastSeq, balls.at(-1)?.seq ?? 0), reset: ahead || feed?.truncated === true, balls };
 }

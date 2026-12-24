@@ -1,0 +1,13 @@
+# Caddy gets and renews the HTTPS certificate for this name by itself.
+{$SITE_HOST} {
+	encode gzip
+	reverse_proxy app1:3000 app2:3000 {
+		# WebSockets stay open for hours, so new ones go to the instance with fewer.
+		lb_policy least_conn
+		# If one instance is restarting, the request goes to the other instead of failing.
+		lb_try_duration 5s
+		health_uri /api/health
+		health_interval 2s
+		health_timeout 2s
+	}
+}

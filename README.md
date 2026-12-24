@@ -17,6 +17,20 @@ npm run dev               # the API on http://localhost:3000 and the live match,
 
 Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
 
+## Deployment
+
+Live: https://16-4-133-124.sslip.io (API and WebSocket so far; the web app is still to come)
+
+One AWS server runs `deploy/compose.yml`: Caddy for HTTPS, two copies of the app, PostgreSQL, Redis and a daily backup. On a new server with Docker:
+
+```bash
+git clone https://github.com/Shane-3/Krikbuzz.git krikbuzz && cd krikbuzz
+cp deploy/.env.example deploy/.env    # then put real values in it
+sh deploy/release.sh
+```
+
+For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of the app at a time, so the match goes on and fans lose no balls.
+
 ## AI usage log
 
 | Date | Part | What AI did | What Shane changed or decided |
@@ -38,3 +52,4 @@ Integration tests create and use a separate `krikbuzz_test` database, so they ne
 | 2026-12-24 | Server M1b: login and signup limits (M1.6) | Wrote failing tests, then a sliding window limiter as one Redis script, a client that fails fast, and the 429 answer with `Retry-After`; a try is counted before the password is checked and given back on success; planted six bugs in two rounds, and all were caught | Approved ioredis; decided that fans can still log in when Redis is down |
 | 2026-12-24 | Server M3a: WebSocket hub and replay on one instance (M3.2, M3.3) | Wrote failing tests, including balls bowled at the exact moment of a replay and 200 random reconnects during a live match, then the hub (queue, replay, send the queue, go live), `/ws` and the close codes; planted bugs in two rounds, including subscribing after the read, and all were caught | Approved ws; moved the admin route to after the hub, because the plan was a day behind |
 | 2026-12-24 | Server M3b: two instances through Redis (M3.6, G1) | Wrote failing tests, then the Redis bus and a relay that passes balls on only in order and reads lost ones from PostgreSQL; simplified the relay after lint pointed at its flags; planted bugs in two rounds, and all were caught; killed the leading server of two and measured the gap | Found that the DigitalOcean credit had ended and checked the AWS account; approved the four WebSocket decisions |
+| 2026-12-24 | First deployment | Wrote the ARM image, the production Docker Compose file, the Caddy settings and the release script; installed Docker on the server; tested the live link from outside, with 10 fans watching while both copies of the app restarted | Created the AWS server, its address and its key |

@@ -8,8 +8,7 @@
   "devDependencies": {
     "@types/express": "5.0.6",
     "@types/pg": "8.23.1",
-    "@types/ws": "8.18.2",
-    "tsx": "4.23.16"
+    "@types/ws": "8.18.2"
   },
   "dependencies": {
     "@krikbuzz/shared": "*",
@@ -20,6 +19,7 @@
     "jose": "6.3.1",
     "pg": "8.23.1",
     "pino": "10.4.0",
+    "tsx": "4.23.16",
     "ws": "8.23.4",
     "zod": "4.6.7"
   }

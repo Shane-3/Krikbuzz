@@ -1,0 +1,9 @@
+# Only what the image needs goes in. Above all, no .env file.
+*
+!package.json
+!package-lock.json
+!shared
+!server
+**/node_modules
+**/.env*
+**/*.test.ts

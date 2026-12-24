@@ -54,6 +54,8 @@ Versions are those published on npm on 22 December 2026.
 ```
 docs/          PRD, requirements, architecture, design, skills
 scripts/       small helpers for npm scripts
+Dockerfile     the app image
+deploy/        compose.yml (production), Caddyfile, release.sh, .env.example
 shared/src/
   index.ts     the only public entry; other packages import from here
   engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike), result.ts,

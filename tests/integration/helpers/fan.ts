@@ -1,7 +1,7 @@
-import type { BallMessage, HelloMessage, ResetMessage } from "@krikbuzz/shared";
+import type { BallMessage, HelloMessage, MatchEvent, ResetMessage } from "@krikbuzz/shared";
 import { waitFor } from "./wait.js";
 
-type Message = BallMessage | HelloMessage | ResetMessage;
+type Message = BallMessage | HelloMessage | ResetMessage | MatchEvent;
 
 export interface Fan {
   messages: Message[];

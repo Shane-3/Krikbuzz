@@ -7,6 +7,7 @@ import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
 import { startRealtime } from "./live/realtime.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
+import { announceOver } from "./play/announce.js";
 import { createRedis } from "./redis/client.js";
 import { createLimiter } from "./redis/rateLimit.js";
 
@@ -55,7 +56,8 @@ const live = startLive({
   matchId: "demo",
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
-  publish: (ball) => realtime.publish(ball),
+  publish: realtime.publish,
+  onOverEnd: (ball) => announceOver(pool, ball, realtime.tell),
   onError: (error) => {
     logger.error({ err: error }, "live match");
   },

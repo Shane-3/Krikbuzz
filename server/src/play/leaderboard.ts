@@ -1,14 +1,5 @@
+import type { LeaderboardEntry } from "@krikbuzz/shared";
 import type pg from "pg";
-
-export interface LeaderboardEntry {
-  rank: number;
-  /** Names can repeat, so a client finds its own row by this. */
-  userId: string;
-  name: string;
-  points: number;
-  /** How many of the fan's predictions have been scored. */
-  predictions: number;
-}
 
 const LEADERBOARD_SIZE = 100;
 

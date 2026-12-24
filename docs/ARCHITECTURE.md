@@ -64,7 +64,7 @@ shared/src/
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   play/        points.ts (buckets and points)
   messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
-               prediction.ts (the buckets and a prediction);
+               events.ts (messages that are not balls), prediction.ts (the buckets and a prediction);
                other messages to come
   schemas/     Zod schemas shared with the web app (to come)
 server/src/
@@ -78,9 +78,10 @@ server/src/
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
   redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
   live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,
-               bus.ts (balls from Redis), relay.ts (puts them in order and reads lost ones from PostgreSQL),
+               bus.ts (messages from Redis), relay.ts (puts them in order and reads lost ones from PostgreSQL),
                realtime.ts (joins these together), memory.ts (recent balls)
-  play/        predictions.ts, scoring.ts (points, inside the ball transaction), leaderboard.ts
+  play/        predictions.ts, scoring.ts (points, inside the ball transaction), leaderboard.ts,
+               announce.ts (tells fans the result of an over)
   chat/        chat.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
@@ -137,6 +138,8 @@ The browser keeps its own last `seq`. It ignores repeats, and if it ever sees a 
 ### Lost messages between instances
 
 Redis pub/sub does not keep messages. Each hub therefore expects `last + 1`. If it receives a higher number it reads the missing balls from PostgreSQL first. It also checks `last_seq` every 500 ms, which covers a lost *latest* ball inside the 1 s target.
+
+Other messages, such as the leaderboard, use a second channel and are not repaired: the next over sends a whole new leaderboard, and a page that opens reads it over REST.
 
 ### Protecting the hub
 

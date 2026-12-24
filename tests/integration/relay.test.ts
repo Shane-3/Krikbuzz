@@ -1,4 +1,4 @@
-import type { BallMessage } from "@krikbuzz/shared";
+import { bucketOf, pointsFor, type BallMessage } from "@krikbuzz/shared";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
@@ -11,6 +11,9 @@ import { createRedis } from "../../server/src/redis/client.js";
 import { REDIS_DOWN, startTestApp, testRedisUrl } from "./helpers/app.js";
 import { bowlBalls } from "./helpers/bowl-balls.js";
 import { connectFan, type Fan } from "./helpers/fan.js";
+import { announceOver } from "../../server/src/play/announce.js";
+import { placePrediction } from "../../server/src/play/predictions.js";
+import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 import { waitFor } from "./helpers/wait.js";
 
@@ -134,7 +137,7 @@ describe("two instances", { timeout: 30_000 }, () => {
     const app = await startTestApp(pool, { redisUrl, sockets: false });
     const publisher = createRedis(redisUrl, onError);
     // Channels are shared by all of Redis, so each test uses its own.
-    const realtime = await startRealtime({ server: app.server, pool, redisUrl, publisher, matchId: "demo", channel: `balls:${db.schema}`, onError });
+    const realtime = await startRealtime({ server: app.server, pool, redisUrl, publisher, matchId: "demo", name: db.schema, onError });
     if (redisUrl !== REDIS_DOWN) await waitFor("redis", () => publisher.status === "ready");
     const live = startLive({
       pool,
@@ -146,6 +149,7 @@ describe("two instances", { timeout: 30_000 }, () => {
       publish: async (ball) => {
         if (!drop(ball)) await realtime.publish(ball);
       },
+      onOverEnd: (ball) => announceOver(pool, ball, realtime.tell),
       onError,
     });
     let stopping: Promise<void> | null = null;
@@ -179,6 +183,31 @@ describe("two instances", { timeout: 30_000 }, () => {
     await waitFor("20 balls each", () => fans.every((fan) => fan.balls().length >= 20));
     for (const fan of fans) await expectComplete(fan);
     expect([a.live, b.live].filter((live) => live.isLeader())).toHaveLength(1);
+    expect([a.errors, b.errors]).toEqual([[], []]);
+  });
+
+  it("tells fans on both what each over gave, and then the leaderboard (M4.5)", async () => {
+    const { id } = await newFan(db.pool, "Asha");
+    await placePrediction(db.pool, id, "demo", { innings: 1, over: 0, bucket: "6-10" });
+    const a = await instance();
+    const b = await instance();
+    const fans = [watch(a.url), watch(b.url)];
+    await waitFor("two leaderboards each", () => fans.every((fan) => fan.messages.filter((m) => m.type === "leaderboard").length >= 2));
+
+    for (const fan of fans) {
+      const over = fan.balls().filter((ball) => ball.round === 1 && ball.innings === 1 && ball.over === 0);
+      const runs = over.reduce((sum, ball) => sum + ball.runs.total, 0);
+      const about = { matchId: "demo", ballSeq: over.at(-1)?.seq };
+      const result = { type: "prediction_result", ...about, round: 1, innings: 1, over: 0, runs, bucket: bucketOf(runs) };
+      const asha = { rank: 1, userId: id, name: "Asha", points: pointsFor("6-10", bucketOf(runs)), predictions: 1 };
+      const at = fan.messages.findIndex((m) => m.type === "prediction_result");
+      expect(fan.messages[at]).toEqual(result);
+      const boardAt = fan.messages.findIndex((m) => m.type === "leaderboard");
+      expect(boardAt).toBeGreaterThan(at);
+      expect(fan.messages[boardAt]).toEqual({ type: "leaderboard", ...about, leaderboard: [asha] });
+      // The ball that ended the over comes first, so no result is a surprise.
+      expect(fan.messages.slice(0, at)).toContainEqual(over.at(-1));
+    }
     expect([a.errors, b.errors]).toEqual([[], []]);
   });
 

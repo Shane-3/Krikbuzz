@@ -1,6 +1,6 @@
 import { ballMessage, mulberry32, type BallMessage, type Random } from "@krikbuzz/shared";
 import type pg from "pg";
-import { bowl } from "./bowl.js";
+import { bowl, type StoredBall } from "./bowl.js";
 import { startElection } from "./leader.js";
 import { dropOldRounds } from "./retention.js";
 import { finishRound, rebuildMatch, type LoadedMatch } from "./rounds.js";
@@ -22,6 +22,8 @@ export interface LiveOptions {
   /** KEPT_ROUNDS unless a test asks for fewer. */
   keptRounds?: number;
   publish: (ball: BallMessage) => void | Promise<void>;
+  /** Called with the last ball of each over, after it is published. The next ball does not wait for it. */
+  onOverEnd?: (ball: StoredBall) => Promise<void>;
   onError: (error: unknown) => void;
 }
 
@@ -100,6 +102,7 @@ function startBowling(options: LiveOptions): Bowler {
       const placed = { matchId: options.matchId, round: current.round, ...ball, overEnd: overEndOf(match, ball.innings) };
       const stored = await bowl(options.pool, current.lastSeq, placed, (b) => publish(ballMessage(b, inningsOf(match, b.innings))));
       loaded = { ...current, match, lastSeq: stored.seq };
+      if (stored.overEnd !== null) void options.onOverEnd?.(stored).catch(options.onError);
     } catch (error) {
       // A stale leader, or a commit whose outcome is unknown: the database is the truth, so reload from it.
       loaded = null;

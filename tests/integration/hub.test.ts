@@ -1,4 +1,4 @@
-import { mulberry32, randomInt, type BallMessage } from "@krikbuzz/shared";
+import { mulberry32, randomInt, type BallMessage, type LeaderboardMessage } from "@krikbuzz/shared";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
@@ -93,6 +93,39 @@ describe("joining the live match", () => {
       { type: "hello", matchId: "demo", ballSeq: 4 },
       { type: "reset", matchId: "demo" },
     ]);
+  });
+});
+
+describe("messages that are not balls", () => {
+  const board = (ballSeq: number, matchId = "demo"): LeaderboardMessage => ({ type: "leaderboard", matchId, ballSeq, leaderboard: [] });
+
+  it("reach every fan of that match, and no one else", async () => {
+    const app = await start();
+    await bowlBalls(db.pool, 3);
+    const fans = [connectFan(app.url, "?matchId=demo&since=3"), connectFan(app.url, "?matchId=demo&since=3")];
+    await waitFor("both hellos", () => fans.every((fan) => fan.messages.length === 1));
+    app.hub.tell(board(3, "another"));
+    app.hub.tell(board(3));
+    const live = await bowlLive(app, 1);
+    for (const fan of fans) {
+      await received(fan, 1);
+      expect(fan.messages.slice(1)).toEqual([board(3), ...live]);
+    }
+  });
+
+  it("wait their turn for a fan who is still joining, after hello and the missed balls", async () => {
+    let tellNow: () => void = () => undefined;
+    const app = await start((matchId, since) => {
+      tellNow();
+      return readReplay(db.pool, matchId, since);
+    });
+    const missed = await bowlBalls(db.pool, 3);
+    tellNow = () => {
+      app.hub.tell(board(3));
+    };
+    const fan = connectFan(app.url, "?matchId=demo&since=0");
+    await waitFor("all of it", () => fan.messages.length === 5);
+    expect(fan.messages).toEqual([{ type: "hello", matchId: "demo", ballSeq: 3 }, ...missed, board(3)]);
   });
 });
 

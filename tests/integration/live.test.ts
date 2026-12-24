@@ -5,7 +5,7 @@ import { bucketOf, mulberry32, pointsFor, type BallMessage } from "@krikbuzz/sha
 import { storeBall } from "../../server/src/match/bowl.js";
 import { rebuildMatch } from "../../server/src/match/rounds.js";
 import { applyToMatch, nextDelivery, overEndOf } from "../../server/src/match/simulator.js";
-import { startLive, type Live } from "../../server/src/match/live.js";
+import { startLive, type Live, type LiveOptions } from "../../server/src/match/live.js";
 import { placePrediction } from "../../server/src/play/predictions.js";
 import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 /** One app instance: its own pool and lock connection, like a second container. */
-function instance(tickMs = 20, keptRounds = 6) {
+function instance(tickMs = 20, keptRounds = 6, onOverEnd?: LiveOptions["onOverEnd"]) {
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
   const published: BallMessage[] = [];
   const errors: unknown[] = [];
@@ -41,6 +41,7 @@ function instance(tickMs = 20, keptRounds = 6) {
     tickMs,
     electionMs: 20,
     keptRounds,
+    ...(onOverEnd && { onOverEnd }),
     publish: (ball) => {
       published.push(ball);
     },
@@ -92,6 +93,20 @@ describe("the live match", { timeout: 40_000 }, () => {
     const runs = a.published.filter((b) => b.over === 0).reduce((sum, b) => sum + b.runs.total, 0);
     const row = await db.pool.query("SELECT status, points FROM predictions");
     expect(row.rows).toEqual([{ status: "scored", points: pointsFor("6-10", bucketOf(runs)) }]);
+  });
+
+  it("bowls on while an over is being announced, even if that is slow and then fails", async () => {
+    const ended: number[] = [];
+    const a = instance(5, 6, async (ball) => {
+      ended.push(ball.seq);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      throw new Error("nobody is listening");
+    });
+    await waitFor("the failure to be reported", () => a.errors.length > 0);
+    const overs = a.published.filter((b) => b.over === 0);
+    expect(ended[0]).toBe(overs.at(-1)?.seq);
+    expect(a.published.length).toBeGreaterThan(overs.length + 5);
+    expect(a.errors.map(String)).toContain("Error: nobody is listening");
   });
 
   it("reloads from the database and carries on when another writer stores a ball in between", async () => {

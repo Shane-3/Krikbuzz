@@ -74,7 +74,8 @@ server/src/
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
   redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
   live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,
-               bus.ts (Redis), memory.ts (recent balls)
+               bus.ts (balls from Redis), relay.ts (puts them in order and reads lost ones from PostgreSQL),
+               realtime.ts (joins these together), memory.ts (recent balls)
   play/        predictions.ts, leaderboard.ts
   chat/        chat.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts

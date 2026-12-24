@@ -39,6 +39,8 @@ export async function startTestApp(
   pool: pg.Pool,
   redisUrl = testRedisUrl(),
   read: ReadReplay = (matchId, since) => readReplay(pool, matchId, since),
+  /** False if the test accepts the connections itself. */
+  withSockets = true,
 ): Promise<TestApp> {
   const { lines, stream } = logLines();
   const logger = pino({ level: "trace" }, stream);
@@ -48,14 +50,14 @@ export async function startTestApp(
   const redis = await testRedis(redisUrl, onError);
   const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError) }));
   const hub = createHub(read, onError);
-  const sockets = serveSockets(served.server, hub);
+  const sockets = withSockets ? serveSockets(served.server, hub) : null;
   return {
     url: served.url,
     server: served.server,
     hub,
     lines,
     async close() {
-      sockets.close();
+      sockets?.close();
       await served.close();
       redis.disconnect();
     },

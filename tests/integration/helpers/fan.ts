@@ -7,6 +7,8 @@ export interface Fan {
   messages: Message[];
   /** The balls received, in the order they arrived. */
   balls(): BallMessage[];
+  /** For each ball, how long after its `ts` it arrived. */
+  arrivals(): { seq: number; delayMs: number }[];
   /** Set once the connection has closed, by either side. */
   closeCode(): number | null;
   send(text: string): void;
@@ -17,14 +19,20 @@ export interface Fan {
 export function connectFan(url: string, query: string): Fan {
   const socket = new WebSocket(`${url.replace("http", "ws")}/ws${query}`);
   const messages: Message[] = [];
+  const arrivals: { seq: number; delayMs: number }[] = [];
   let code: number | null = null;
-  socket.addEventListener("message", (event) => messages.push(JSON.parse(String(event.data)) as Message));
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data)) as Message;
+    messages.push(message);
+    if (message.type === "ball") arrivals.push({ seq: message.seq, delayMs: Date.now() - Date.parse(message.ts) });
+  });
   socket.addEventListener("close", (event) => {
     code = event.code;
   });
   return {
     messages,
     balls: () => messages.filter((m) => m.type === "ball"),
+    arrivals: () => arrivals,
     closeCode: () => code,
     send: (text) => {
       socket.send(text);

@@ -1,3 +1,4 @@
+import type { MatchEvent } from "@krikbuzz/shared";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -40,6 +41,8 @@ export interface TestAppOptions {
   read?: ReadReplay;
   /** False if the test accepts the connections itself. */
   sockets?: SocketLimits | false;
+  /** Where chat goes: straight to this app's own fans, unless a test sends it through Redis. */
+  tell?: (event: MatchEvent) => Promise<void>;
 }
 
 /** The whole app on a free port, with a log the test can read. */
@@ -55,8 +58,13 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
     logger.error({ err: error }, "fault");
   };
   const redis = await testRedis(redisUrl, onError);
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError) }));
   const hub = createHub(read, onError);
+  const toOwnFans = (event: MatchEvent) => {
+    hub.tell(event);
+    return Promise.resolve();
+  };
+  const { tell = toOwnFans } = options;
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), tell }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

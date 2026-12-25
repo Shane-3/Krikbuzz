@@ -64,7 +64,8 @@ shared/src/
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   play/        points.ts (buckets and points)
   messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
-               events.ts (messages that are not balls), prediction.ts (the buckets and a prediction);
+               events.ts (messages that are not balls), prediction.ts (the buckets and a prediction),
+               chat.ts;
                other messages to come
   schemas/     Zod schemas shared with the web app (to come)
 server/src/

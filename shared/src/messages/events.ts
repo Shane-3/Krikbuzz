@@ -1,3 +1,4 @@
+import type { ChatMessage } from "./chat.js";
 import type { Bucket } from "./prediction.js";
 
 export interface LeaderboardEntry {
@@ -32,4 +33,4 @@ export interface LeaderboardMessage {
 }
 
 /** Everything sent to all fans of a match that is not a ball. Unlike a ball, a lost one is not repaired. */
-export type MatchEvent = PredictionResultMessage | LeaderboardMessage;
+export type MatchEvent = PredictionResultMessage | LeaderboardMessage | ChatMessage;

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
+import { createSender } from "./live/bus.js";
 import { startRealtime } from "./live/realtime.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
 import { announceOver } from "./play/announce.js";
@@ -34,8 +35,10 @@ const onRedisError = (error: unknown) => {
   logger.error({ err: error }, "redis");
 };
 const redis = createRedis(env.REDIS_URL, onRedisError);
+const sender = createSender(redis, "demo");
 
-const server = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError) }).listen(env.PORT, () => {
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), tell: sender.tell });
+const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
 
@@ -43,7 +46,6 @@ const realtime = await startRealtime({
   server,
   pool,
   redisUrl: env.REDIS_URL,
-  publisher: redis,
   matchId: "demo",
   onError: (error) => {
     logger.error({ err: error }, "realtime");
@@ -56,8 +58,8 @@ const live = startLive({
   matchId: "demo",
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
-  publish: realtime.publish,
-  onOverEnd: (ball) => announceOver(pool, ball, realtime.tell),
+  publish: sender.publish,
+  onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
   onError: (error) => {
     logger.error({ err: error }, "live match");
   },

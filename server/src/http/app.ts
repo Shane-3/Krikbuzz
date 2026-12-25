@@ -1,3 +1,4 @@
+import type { MatchEvent } from "@krikbuzz/shared";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import helmet from "helmet";
 import type pg from "pg";
@@ -5,6 +6,7 @@ import type { Logger } from "pino";
 import { createTokens } from "../auth/token.js";
 import type { Limiter } from "../redis/rateLimit.js";
 import { authRouter } from "./auth.js";
+import { chatRouter } from "./chat.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
 import { predictionsRouter } from "./predictions.js";
@@ -14,10 +16,12 @@ export interface AppOptions {
   logger: Logger;
   jwtSecret: string;
   limiter: Limiter;
+  /** Sends a chat message to the fans of every instance. */
+  tell: (event: MatchEvent) => Promise<void>;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, tell }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -33,6 +37,10 @@ export function createApp({ pool, logger, jwtSecret, limiter }: AppOptions): Exp
   const tokens = createTokens(jwtSecret);
   app.use("/api", authRouter(pool, tokens, limiter));
   app.use("/api/matches", matchesRouter(pool), predictionsRouter(pool, tokens));
+  const onError = (error: unknown) => {
+    logger.error({ err: error }, "chat");
+  };
+  app.use("/api/matches", chatRouter({ pool, tokens, limiter, tell, onError }));
 
   app.use((_req, _res, next) => {
     next(new HttpError(404, "not_found", "There is nothing at this address."));

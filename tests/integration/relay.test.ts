@@ -2,6 +2,7 @@ import { bucketOf, pointsFor, type BallMessage } from "@krikbuzz/shared";
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
+import { createSender } from "../../server/src/live/bus.js";
 import { startRealtime } from "../../server/src/live/realtime.js";
 import { startRelay, type Relay } from "../../server/src/live/relay.js";
 import { lastSeq } from "../../server/src/match/bowl.js";
@@ -134,10 +135,11 @@ describe("two instances", { timeout: 30_000 }, () => {
     const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
     const errors: unknown[] = [];
     const onError = (error: unknown) => errors.push(error);
-    const app = await startTestApp(pool, { redisUrl, sockets: false });
     const publisher = createRedis(redisUrl, onError);
     // Channels are shared by all of Redis, so each test uses its own.
-    const realtime = await startRealtime({ server: app.server, pool, redisUrl, publisher, matchId: "demo", name: db.schema, onError });
+    const sender = createSender(publisher, db.schema);
+    const app = await startTestApp(pool, { redisUrl, sockets: false, tell: sender.tell });
+    const realtime = await startRealtime({ server: app.server, pool, redisUrl, matchId: "demo", name: db.schema, onError });
     if (redisUrl !== REDIS_DOWN) await waitFor("redis", () => publisher.status === "ready");
     const live = startLive({
       pool,
@@ -147,9 +149,9 @@ describe("two instances", { timeout: 30_000 }, () => {
       tickMs: 60,
       electionMs: 20,
       publish: async (ball) => {
-        if (!drop(ball)) await realtime.publish(ball);
+        if (!drop(ball)) await sender.publish(ball);
       },
-      onOverEnd: (ball) => announceOver(pool, ball, realtime.tell),
+      onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
       onError,
     });
     let stopping: Promise<void> | null = null;
@@ -209,6 +211,27 @@ describe("two instances", { timeout: 30_000 }, () => {
       expect(fan.messages.slice(0, at)).toContainEqual(over.at(-1));
     }
     expect([a.errors, b.errors]).toEqual([[], []]);
+  });
+
+  it("shows a chat message sent on either to fans on both, once (M5.1)", async () => {
+    const asha = await newFan(db.pool, "Asha");
+    const a = await instance();
+    const b = await instance();
+    const fans = [watch(a.url), watch(b.url)];
+    await waitFor("both to be live", () => fans.every((fan) => fan.balls().length >= 1));
+    const chat = (fan: Fan) => fan.messages.filter((m) => m.type === "chat").map((m) => m.text);
+    for (const [i, { url }] of [a, b].entries()) {
+      const response = await fetch(`${url}/api/matches/demo/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${asha.token}` },
+        body: JSON.stringify({ text: `from ${String(i)}` }),
+      });
+      expect(response.status).toBe(201);
+      await waitFor("both fans to have it", () => fans.every((fan) => chat(fan).length > i));
+    }
+    const balls = fans.map((fan) => fan.balls().length);
+    await waitFor("a few more balls", () => fans.every((fan, i) => fan.balls().length > (balls[i] ?? 0) + 3));
+    for (const fan of fans) expect(chat(fan)).toEqual(["from 0", "from 1"]);
   });
 
   it("repairs a dropped message on both without the fans noticing (M3.6)", async () => {

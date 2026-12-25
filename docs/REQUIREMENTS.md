@@ -61,6 +61,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | Who is on the leaderboard? | The first 100 fans with at least one scored prediction, 0 points included. Admins are left out, because they can bowl |
 | What does `prediction_result` carry? | What the over gave, for everyone: `round`, `innings`, `over`, `runs`, `bucket`. Each browser compares it with its own picks, so the WebSocket needs no login |
 | Which picks does `predictions/me` give? | Those of the round in play |
+| What is in a chat message? | `id`, `matchId`, `userId`, `name`, `text`, `ts`, the same on REST and WebSocket. New lines become spaces |
+| Who can read chat? | Everyone. `GET .../chat` gives `{messages:[...]}`, the last 50, oldest first |
 | Leaderboard period | All rounds by default; `?round=current` for this match |
 | Byes or leg byes off a no-ball | `extraType` is `no_ball`, `byeType` says which. The bowler is charged the 1 no-ball run only |
 | Who takes strike after a catch | The new batter, as Law 18.11 says, unless the over has just ended |

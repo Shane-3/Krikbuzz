@@ -134,6 +134,28 @@ describe("the limit of 5 messages in 10 s (M5.2)", () => {
   });
 });
 
+describe("abuse (M5.3)", () => {
+  it("is refused with 422, and is neither stored, sent nor logged", async () => {
+    const fan = connectFan(app.url, "?matchId=demo&since=0");
+    await waitFor("the hello", () => fan.messages.length === 1);
+
+    const { status, body } = await say(asha, { text: "you b1tch" });
+    expect([status, body.error?.code]).toEqual([422, "blocked"]);
+    expect(body.error?.message).toBe("This was not sent because it reads as abuse. Edit it and try again.");
+    // A clean one after it, so that the abuse would have arrived first if it had been sent.
+    await say(asha, { text: "sorry, great shot" });
+    await waitFor("the clean message", () => fan.messages.length === 2);
+    expect(fan.messages[1]).toMatchObject({ text: "sorry, great shot" });
+    expect(await storedTexts()).toEqual(["sorry, great shot"]);
+    expect(app.lines.join("")).not.toContain("b1tch");
+  });
+
+  it("counts towards the limit (M5.2)", async () => {
+    for (let i = 0; i < 5; i++) expect((await say(asha, { text: "you b1tch" })).status).toBe(422);
+    expect((await say(asha, { text: "a clean one" })).status).toBe(429);
+  });
+});
+
 describe("GET /api/matches/:id/chat", () => {
   it("gives the last 50 messages of the match, oldest first, without a login", async () => {
     await db.pool.query("INSERT INTO matches (id, home, away, status) VALUES ('other', 'A', 'B', 'live')");

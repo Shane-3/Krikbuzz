@@ -3,6 +3,7 @@ import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
 import type { Tokens } from "../auth/token.js";
+import { isAbusive } from "../chat/filter.js";
 import { recentMessages, storeMessage } from "../chat/chat.js";
 import type { Limit, Limiter } from "../redis/rateLimit.js";
 import { requireUser } from "./auth.js";
@@ -48,6 +49,7 @@ export function chatRouter({ pool, tokens, limiter, tell, onError }: ChatOptions
     // By fan and not by address, because many fans can share one.
     const taken = await limiter.take(CHAT, user.id);
     if (!taken.allowed) throw tooMany("messages", taken.retryAfterS);
+    if (isAbusive(body.data.text)) throw new HttpError(422, "blocked", "This was not sent because it reads as abuse. Edit it and try again.");
     const matchId = MatchId.safeParse(req.params.id);
     const message = matchId.success ? await storeMessage(pool, matchId.data, user, body.data.text) : null;
     if (message === null) throw noMatch();

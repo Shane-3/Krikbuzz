@@ -17,7 +17,7 @@
     "test:contract": "node scripts/not-built.mjs test:contract M1",
     "test:live-ws": "tsx tests/load/live-ws.ts",
     "test:e2e": "node scripts/not-built.mjs test:e2e M7",
-    "eval": "node scripts/not-built.mjs eval M5.4",
+    "eval": "tsx tests/evals/run.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint && npm test"

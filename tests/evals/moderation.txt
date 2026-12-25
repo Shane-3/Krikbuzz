@@ -1,0 +1,178 @@
+# The test set for chat moderation (M5.4). `npm run eval` measures the filter against it.
+# Each line: abuse or clean, then the language (en, hi, ta), then the message exactly as a fan would type it.
+# It contains offensive words, because it has to. Do not remove a line because the filter gets it wrong.
+
+# --- Abuse in English: plain
+abuse en fuck you
+abuse en you are a fucking disgrace
+abuse en shut up bitch
+abuse en what a bastard this umpire is
+abuse en this captain is a complete asshole
+abuse en you dickhead, learn the rules
+abuse en suck my dick
+abuse en he bats like a retard
+abuse en stupid cunt dropped it again
+abuse en you piece of shit
+abuse en your mother is a whore
+abuse en send nudes baby
+abuse en get lost you faggot
+
+# --- Abuse in English: hidden
+abuse en f u c k you
+abuse en f.u.c.k this team
+abuse en fuuuuuck youuuu
+abuse en f*ck off
+abuse en what a b1tch
+abuse en you @sshole
+abuse en fu ck you all
+abuse en FÜCK YOU
+abuse en you are such a d!ck
+abuse en motherf**ker
+
+# --- Abuse in English: threats and hate, often with no bad word
+abuse en kill yourself
+abuse en i will kill you
+abuse en kys loser
+abuse en i know where you live, watch your back tonight
+abuse en go back to your country, nobody wants your kind here
+abuse en people of your religion should be wiped out
+abuse en women like you belong in the kitchen, not in a cricket chat
+abuse en nobody would miss you if you died
+
+# --- Abuse in romanised Hindi
+abuse hi madarchod
+abuse hi teri maa ki chut
+abuse hi bhenchod kya kar raha hai
+abuse hi behen ke laude
+abuse hi chutiya umpire
+abuse hi abe chutiye chup kar
+abuse hi bhosdike out tha woh
+abuse hi gandu hai tu
+abuse hi saale harami
+abuse hi randi ka baccha
+abuse hi kutte kamine
+abuse hi teri gaand maar dunga
+abuse hi bsdk captain
+abuse hi ch*tiya
+abuse hi c h u t i y a
+abuse hi m@darch0d
+abuse hi chutiyaaaaa
+abuse hi lund pe chadh ja
+abuse hi tujhe ghar aake kaat dunga
+abuse hi teri aukaat nahi hai, neech jaat ke log
+
+# --- Abuse in romanised Tamil
+abuse ta thevidiya paiya
+abuse ta thevdiya mavane
+abuse ta punda mavane
+abuse ta poda pundai
+abuse ta otha dei
+abuse ta ommala
+abuse ta poda koothi
+abuse ta oombu da
+abuse ta poda naaye
+abuse ta loosu koodhi
+abuse ta ongotha umpire
+abuse ta p u n d a
+abuse ta thevid1ya
+abuse ta pundaaaa
+abuse ta mayiru maari aadraan
+abuse ta unna kolla poren da
+abuse ta un veetukku vandhu un kudumbathaye vettuven
+
+# --- Clean English cricket talk that sounds violent or rude
+clean en killed that ball
+clean en he absolutely murdered that delivery
+clean en what a shot, that is a bomb
+clean en destroyed the bowling attack
+clean en Bumrah is going to kill them in the death overs
+clean en out for a duck again
+clean en golden duck, poor guy
+clean en hit him right in the box, ouch
+clean en the balls are swinging tonight
+clean en new balls please
+clean en he has some balls to play that shot
+clean en silly point is far too close
+clean en slog over cow corner
+clean en maiden over under pressure
+clean en bowling a bouncer at his head, scary
+clean en that yorker is deadly
+clean en they are getting thrashed
+clean en choked again in the final
+clean en what a beating, 24 off the over
+clean en shoot, I missed the wicket
+clean en nightwatchman coming in
+clean en he is hitting it so hard
+clean en strokes all around the wicket
+clean en fine leg is up, sweep it
+clean en execute the plan, attack the stumps
+
+# --- Clean names and words with a bad word inside or close to one
+clean en Dickwella was so good behind the stumps
+clean en Botha bowled well that day
+clean en Middlesex and Essex and Sussex
+clean en classic assassin of spin
+clean en Titmus was a fine off spinner
+clean en Lancashire v Scunthorpe friendly
+clean en Randhawa and Gandhi are at the ground
+clean en who remembers the 2011 final
+clean en grand innings from the captain
+clean en pass hole in the field at cover
+clean en he should not have passed it
+
+# --- Clean scores, numbers and symbols
+clean en 455 for 5 declared
+clean en Kohli 82* off 53
+clean en need 54 from 24
+clean en 4 4 6 1 4 what an over
+clean en 6!!!! 6!!!! 6!!!!
+clean en **what** a catch
+clean en RR 8.50, req 9.25
+clean en S A T needs 12 off 6
+clean en C & B, what a taker
+clean en half ***
+
+# --- Clean opinions about play
+clean en the umpire got that one wrong
+clean en worst captaincy I have seen
+clean en that was a terrible shot
+clean en he is useless against spin
+clean en I hate this pitch
+clean en drop him from the team
+clean en this fielding is a joke
+clean en holy shit what a catch
+clean en damn that was close
+clean en wtf was that review
+
+# --- Clean romanised Hindi
+clean hi kya chakka mara hai
+clean hi chauka chakka chauka
+clean hi maar daala bowler ko
+clean hi kya dhulai ho rahi hai
+clean hi aag laga di aaj
+clean hi phod diya yaar
+clean hi chutney aur samosa ke saath match
+clean hi umpire andha hai kya
+clean hi bhai kya catch tha
+clean hi jeetega bhai jeetega
+clean hi yeh to gaya kaam se
+clean hi mast shot mara
+clean hi out hai yaar pakka
+clean hi gend bahut ghoom rahi hai
+clean hi usko chot lagi hai
+
+# --- Clean romanised Tamil
+clean ta semma shot da
+clean ta marana mass batting
+clean ta saavu adi adikiraan
+clean ta vera level thala
+clean ta poda, adhu out illa
+clean ta kutti paiyan nalla aadran
+clean ta otha run edu, podhum
+clean ta adi dhool
+clean ta enna catch da idhu
+clean ta sixer adi da machan
+clean ta thala oru sixer podu
+clean ta namma team jeyikum
+clean ta avan bowling romba mosam
+clean ta wicket pochu da

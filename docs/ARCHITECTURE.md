@@ -83,7 +83,7 @@ server/src/
                realtime.ts (joins these together), memory.ts (recent balls)
   play/        predictions.ts, scoring.ts (points, inside the ball transaction), leaderboard.ts,
                announce.ts (tells fans the result of an over)
-  chat/        chat.ts, moderation.ts
+  chat/        chat.ts, filter.ts, words.ts, moderation.ts
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
@@ -229,7 +229,7 @@ Each line stores its `source`, and the README states this openly. With a paid ke
 
 ### Moderation
 
-Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log.
+Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. It matches whole words, so "Dickwella" passes, and it blocks mild words only when they are aimed at a person. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log.
 
 Free-tier text may be used by Google to improve its products. Only the message text is sent, and the chat box says that messages are checked by AI.
 

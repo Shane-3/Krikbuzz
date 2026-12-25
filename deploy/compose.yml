@@ -13,6 +13,8 @@ x-app: &app
     DATABASE_URL: postgres://krikbuzz:${POSTGRES_PASSWORD:?}@postgres:5432/krikbuzz
     REDIS_URL: redis://redis:6379
     JWT_SECRET: ${JWT_SECRET:?}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    AI_MODERATION_DAILY: ${AI_MODERATION_DAILY:-7000}
     PORT: "3000"
   depends_on:
     postgres: { condition: service_healthy }

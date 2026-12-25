@@ -2,6 +2,8 @@
 import pg from "pg";
 import { pino } from "pino";
 import { z } from "zod";
+import { createGemini } from "./ai/gemini.js";
+import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
@@ -20,6 +22,10 @@ const env = z
     REDIS_URL: z.string("REDIS_URL is not set: see .env.example").min(1),
     JWT_SECRET: z.string("JWT_SECRET is not set: see .env.example").min(32, "JWT_SECRET needs at least 32 characters"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    // Empty means none: Docker Compose passes a variable that is not set as an empty text.
+    GEMINI_API_KEY: z.string().default(""),
+    // Google's free limit is 10,000 a day for the model, and Ask needs a share of it.
+    AI_MODERATION_DAILY: z.coerce.number().int().min(0).default(7_000),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
   })
   .parse(process.env);
@@ -37,7 +43,17 @@ const onRedisError = (error: unknown) => {
 const redis = createRedis(env.REDIS_URL, onRedisError);
 const sender = createSender(redis, "demo");
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), tell: sender.tell });
+if (env.GEMINI_API_KEY === "") logger.warn("GEMINI_API_KEY is not set: only the local filter checks chat");
+const moderate = createModerator({
+  pool,
+  decide: env.GEMINI_API_KEY === "" ? null : createGemini({ apiKey: env.GEMINI_API_KEY }),
+  dailyCap: env.AI_MODERATION_DAILY,
+  onError: (error) => {
+    logger.error({ err: error }, "moderation");
+  },
+});
+
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });

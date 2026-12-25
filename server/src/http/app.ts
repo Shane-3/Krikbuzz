@@ -4,6 +4,7 @@ import helmet from "helmet";
 import type pg from "pg";
 import type { Logger } from "pino";
 import { createTokens } from "../auth/token.js";
+import type { Moderate } from "../chat/moderation.js";
 import type { Limiter } from "../redis/rateLimit.js";
 import { authRouter } from "./auth.js";
 import { chatRouter } from "./chat.js";
@@ -16,12 +17,14 @@ export interface AppOptions {
   logger: Logger;
   jwtSecret: string;
   limiter: Limiter;
+  /** Decides if a chat message is abuse. */
+  moderate: Moderate;
   /** Sends a chat message to the fans of every instance. */
   tell: (event: MatchEvent) => Promise<void>;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter, tell }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -40,7 +43,11 @@ export function createApp({ pool, logger, jwtSecret, limiter, tell }: AppOptions
   const onError = (error: unknown) => {
     logger.error({ err: error }, "chat");
   };
-  app.use("/api/matches", chatRouter({ pool, tokens, limiter, tell, onError }));
+  // The id only, so the text can be looked up but never sits in the log.
+  const onUnchecked = (messageId: number) => {
+    logger.warn({ messageId }, "chat message stored after the local filter only");
+  };
+  app.use("/api/matches", chatRouter({ pool, tokens, limiter, moderate, tell, onError, onUnchecked }));
 
   app.use((_req, _res, next) => {
     next(new HttpError(404, "not_found", "There is nothing at this address."));

@@ -3,6 +3,8 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { pino } from "pino";
+import type { Decide } from "../../../server/src/ai/gemini.js";
+import { createModerator } from "../../../server/src/chat/moderation.js";
 import { createApp } from "../../../server/src/http/app.js";
 import { createHub, type Hub } from "../../../server/src/live/hub.js";
 import { readReplay, type ReadReplay } from "../../../server/src/live/replay.js";
@@ -43,6 +45,8 @@ export interface TestAppOptions {
   sockets?: SocketLimits | false;
   /** Where chat goes: straight to this app's own fans, unless a test sends it through Redis. */
   tell?: (event: MatchEvent) => Promise<void>;
+  /** The AI that checks chat. Without it, the local filter works alone. */
+  decide?: Decide;
 }
 
 /** The whole app on a free port, with a log the test can read. */
@@ -63,8 +67,9 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
     hub.tell(event);
     return Promise.resolve();
   };
-  const { tell = toOwnFans } = options;
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), tell }));
+  const { tell = toOwnFans, decide = null } = options;
+  const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

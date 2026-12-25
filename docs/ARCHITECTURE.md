@@ -209,7 +209,7 @@ One line per ball is 34,560 lines a day. Published free limits are far below tha
 |---|---|---|
 | Groq text models | 100 requests a day in the current docs table | Not used |
 | `gemini-3.5-flash-lite` | about 500 a day, 10 to 15 a minute (third-party figure) | Writing text |
-| `gemini-decision-1` | 10,000 a day, 200 a minute (third-party reports) | Moderation, understanding questions |
+| `gemini-decision-1` | 10,000 a day, 200 a minute, 50,000 tokens a minute ([Google](https://aistudio.google.com/docs/rate-limits)) | Moderation, understanding questions |
 
 Check the real figures for your own project in AI Studio before relying on them. Limits live in environment variables, not in code.
 
@@ -229,7 +229,7 @@ Each line stores its `source`, and the README states this openly. With a paid ke
 
 ### Moderation
 
-Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. It matches whole words, so "Dickwella" passes, and it blocks mild words only when they are aimed at a person. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log.
+Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. It matches whole words, so "Dickwella" passes, and it blocks mild words only when they are aimed at a person. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log by its id, never its text. The same happens after 7,000 checks in a day (`AI_MODERATION_DAILY`), which leaves 3,000 of the free limit for Ask. The count is in `ai_usage`, so both instances share it.
 
 Free-tier text may be used by Google to improve its products. Only the message text is sent, and the chat box says that messages are checked by AI.
 

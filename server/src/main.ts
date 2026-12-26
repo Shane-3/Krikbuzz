@@ -72,9 +72,7 @@ const commentator = createCommentator({
     logger.error({ err: error }, "commentary");
   },
 });
-commentator.fillGaps("demo").catch((error: unknown) => {
-  logger.error({ err: error }, "commentary");
-});
+const lineKeeper = commentator.keepFilling("demo");
 
 const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
@@ -115,6 +113,7 @@ async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, "stopping");
   await live.stop();
   audience.stop();
+  await lineKeeper.stop();
   realtime.close();
   await new Promise<void>((resolve) => {
     server.close(() => {

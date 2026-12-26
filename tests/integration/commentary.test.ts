@@ -81,7 +81,22 @@ describe("one line for every ball (M6.1)", () => {
     await db.pool.query("UPDATE balls SET created_at = now() - interval '1 minute'");
     await fillGaps("demo");
     expect(await stored()).toHaveLength(20);
-    expect((await stored()).slice(15).every(({ source }) => source === "bank")).toBe(true);
+    // A page that is open has no line for them either.
+    expect(told.slice(15).map(({ ballSeq, source }) => ({ ballSeq, source }))).toEqual(balls.slice(15).map(({ seq }) => ({ ballSeq: seq, source: "bank" })));
+  });
+
+  it("is looked for again and again, so a ball bowled just before a crash gets its line too", async () => {
+    await bowlBalls(db.pool, 3);
+    const keeper = commentator().keepFilling("demo", 20);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(told).toEqual([]);
+      await db.pool.query("UPDATE balls SET created_at = now() - interval '1 minute'");
+      await waitFor("the three lines", () => told.length === 3);
+      expect(errors).toEqual([]);
+    } finally {
+      await keeper.stop();
+    }
   });
 });
 

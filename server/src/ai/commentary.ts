@@ -8,6 +8,7 @@ import { factsOf, isGrounded } from "./grounding.js";
 
 /** Two lines of text on a phone, as for the lines of the bank. */
 const MAX_LENGTH = 72;
+const FILL_MS = 15_000;
 
 export const INSTRUCTIONS = `You are a cricket commentator on live television. Say one short sentence, at most 10 words, about the ball you are given.
 Bring out the drama. The viewer already sees the facts, so do not list them.
@@ -30,6 +31,8 @@ export interface Commentator {
   onBall: (ball: BallMessage) => Promise<void>;
   /** Gives a line to each ball of the match in play that has none, such as one bowled just before a crash. */
   fillGaps: (matchId: string) => Promise<void>;
+  /** Fills the gaps now and from time to time. Once at the start is not enough: the last balls before a restart are then too new. */
+  keepFilling: (matchId: string, everyMs?: number) => { stop(): Promise<void> };
 }
 
 export function createCommentator({ pool, write, watched, dailyCap, tell, onError }: CommentatorOptions): Commentator {
@@ -46,27 +49,46 @@ export function createCommentator({ pool, write, watched, dailyCap, tell, onErro
     }
   }
 
+  async function keepAndTell(ball: BallMessage, line: Pick<CommentaryMessage, "text" | "source">): Promise<void> {
+    const message: CommentaryMessage = { type: "commentary", matchId: ball.matchId, ballSeq: ball.seq, ...line };
+    if (await store(pool, message)) await tell(message);
+  }
+
+  async function fillGaps(matchId: string): Promise<void> {
+    // A ball of the last 10 s may be waiting for its written line on another instance.
+    const gaps = await pool.query<{ seq: string }>(
+      `SELECT b.seq FROM balls b JOIN matches m ON m.id = b.match_id AND m.round = b.round
+       WHERE b.match_id = $1 AND b.created_at < now() - interval '10 seconds'
+         AND NOT EXISTS (SELECT 1 FROM commentary c WHERE c.match_id = b.match_id AND c.seq = b.seq)
+       ORDER BY b.seq`,
+      [matchId],
+    );
+    const missing = new Set(gaps.rows.map(({ seq }) => Number(seq)));
+    const [first] = missing;
+    if (first === undefined) return;
+    for (const ball of (await ballsSince(pool, matchId, first - 1))?.balls ?? []) {
+      if (missing.has(ball.seq)) await keepAndTell(ball, bankLine(ball));
+    }
+  }
+
   return {
     async onBall(ball) {
-      const line: CommentaryMessage = { type: "commentary", matchId: ball.matchId, ballSeq: ball.seq, ...((await writtenLine(ball)) ?? bankLine(ball)) };
-      if (await store(pool, line)) await tell(line);
+      await keepAndTell(ball, (await writtenLine(ball)) ?? bankLine(ball));
     },
-
-    async fillGaps(matchId) {
-      // A ball of the last 10 s may be waiting for its written line on another instance.
-      const gaps = await pool.query<{ seq: string }>(
-        `SELECT b.seq FROM balls b JOIN matches m ON m.id = b.match_id AND m.round = b.round
-         WHERE b.match_id = $1 AND b.created_at < now() - interval '10 seconds'
-           AND NOT EXISTS (SELECT 1 FROM commentary c WHERE c.match_id = b.match_id AND c.seq = b.seq)
-         ORDER BY b.seq`,
-        [matchId],
-      );
-      const missing = new Set(gaps.rows.map(({ seq }) => Number(seq)));
-      const [first] = missing;
-      if (first === undefined) return;
-      for (const ball of (await ballsSince(pool, matchId, first - 1))?.balls ?? []) {
-        if (missing.has(ball.seq)) await store(pool, { matchId, ballSeq: ball.seq, ...bankLine(ball) });
-      }
+    fillGaps,
+    keepFilling(matchId, everyMs = FILL_MS) {
+      let running: Promise<void> = Promise.resolve();
+      const fill = () => {
+        running = running.then(() => fillGaps(matchId)).catch(onError);
+      };
+      fill();
+      const timer = setInterval(fill, everyMs);
+      return {
+        async stop() {
+          clearInterval(timer);
+          await running;
+        },
+      };
     },
   };
 }

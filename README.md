@@ -22,12 +22,13 @@ State on 26 December 2026.
 | M7 The page | Built, partly checked | Tests in Chrome: no sideways scroll at 320, 390, 768 and 1440 px, everything works by keyboard, axe finds nothing against WCAG AA, and nothing moves for a fan who asks for less motion. No screen reader has been tried |
 | G1 Two servers through Redis | Built | Runs like this on the live link; tests stop the leader and lose a Redis message |
 | G2 Three highlights after an innings | Not built | |
-| Scorecard page | Not built | The scorecard of each finished match is stored, but no route or panel shows it |
+| Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
 | B1 Offline, B2 voice, B3 push | Not built | |
 
 ## Known limits
 
-- `GET /api/matches/:id/scorecard` and the messages `round_end` and `summary` are in the contract and are not built. `npm run test:contract` lists them as still to do.
+- The message `summary` is in the contract and is not built. `npm run test:contract` lists it as still to do.
+- `round_end` is sent once. If it is lost, or if the server stops between the last ball and the message, no one sends it again; the page takes the result from the balls.
 - AI wrote both test sets, and the filter and the questions were tuned on them, so real use will do worse than the figures above.
 - The commentary check finds wrong names and numbers. It does not find a wrong shot or praise that a ball did not deserve.
 - The abuse filter reads chat, not the names of accounts.
@@ -135,3 +136,4 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-26 | Ask the match (M6.4 to M6.7) | Wrote failing tests, then partnerships, overs and fallen wickets in the engine, the rules for common questions, a sentence for each of 23 kinds of question, the choice by Gemini and the panel; found that its own measuring script counted failed calls as refusals, and corrected it; planted 10 bugs: nine were caught, and the last showed that no test would notice balls of an earlier match, so that was added | Approved that the AI only chooses the kind of question and that code reads the names and computes every number |
 | 2026-12-26 | Contract tests and feature status (section 1, M5.3) | Wrote the contract by hand as strict shapes, so that a renamed or added field fails, and 16 tests that run against a new app or the live link; found that Vitest sets `BASE_URL` for itself, so the first version could not have reached the live link; planted 11 breaks of the contract, and all were caught; wrote the feature status and the known limits | Approved the tests, one run on the live link, and deleting its test account afterwards |
 | 2026-12-26 | Browser tests and the 15 minute watch (M7.1, M7.3, M7.5, M7.6, M2.7, M6.1) | Wrote 22 tests in Chrome, each with its own server and match; they found that on a phone the fixed score could hide the control that has the keyboard focus, and one CSS rule fixed it; planted nine faults, and all were caught; made the live script check the commentary; a first run reported one ball without exactly one line but did not say which, so the script now names such balls, and a second run of 15 minutes had none | Approved Playwright and axe as development packages, and the watch on the live link |
+| 2026-12-26 | Scorecard and `round_end` (section 1, M7.1 to M7.5 for the new tab) | Wrote failing tests, then the scorecard in the shared engine, its route, the message and the tab; found that the scorecard stored with each match had lost the batting order, because `jsonb` does not keep the order of keys, and worked both scorecards out from the balls instead; the browser tests caught that five tabs were too wide at 320 px; made a test that depended on the speed of the computer certain | Approved the fields, the tab and the release |

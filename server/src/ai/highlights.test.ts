@@ -70,7 +70,7 @@ describe("what is said about an innings (G2)", () => {
 });
 
 describe("the wording of an AI", () => {
-  const draft = { text: "{bowler} took {wickets} for {runs} in {overs}.", values: { bowler: "Kolhe", wickets: "3 wickets", runs: "24 runs", overs: "4 overs" } };
+  const draft = { about: "the best bowler", text: "{bowler} took {wickets} for {runs} in {overs}.", values: { bowler: "Kolhe", wickets: "3 wickets", runs: "24 runs", overs: "4 overs" } };
 
   it("is used with the figures filled in by code, in any order", () => {
     expect(reworded("What a spell from {bowler}, with {wickets} for {runs} in {overs}!", draft)).toBe("What a spell from Kolhe, with 3 wickets for 24 runs in 4 overs!");
@@ -86,6 +86,7 @@ describe("the wording of an AI", () => {
     ["names a player", "{bowler} took {wickets} for {runs} in {overs} to beat Vettath."],
     ["names a stranger", "{bowler} took {wickets} for {runs} in {overs} like Warne."],
     ["says how someone was out", "{bowler} took {wickets} for {runs} in {overs}, all caught."],
+    ["puts two facts side by side with no word between", "{bowler} took {wickets} {runs} in {overs}."],
     ["has no end", "{bowler} took {wickets} for {runs} in {overs} and"],
     ["is too long for a phone", `{bowler} took {wickets} for {runs} in {overs}, ${"so good, ".repeat(12)}yes.`],
     ["is empty", ""],

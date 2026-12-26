@@ -88,15 +88,20 @@ const Written = z.object({
   steps: z.array(z.object({ type: z.string(), content: z.array(z.object({ text: z.string().optional() })).optional() })),
 });
 
+interface WriterOptions extends DecisionOptions {
+  timeoutMs?: number;
+  maxTokens?: number;
+}
+
 /** The Interactions API, https://aistudio.google.com/docs/text-generation. */
-export function createWriter({ apiKey, model = WRITING_MODEL, baseUrl = GOOGLE, timeoutMs = WRITE_TIMEOUT_MS }: { apiKey: string; model?: string; baseUrl?: string; timeoutMs?: number }): Write {
+export function createWriter({ apiKey, model = WRITING_MODEL, baseUrl = GOOGLE, timeoutMs = WRITE_TIMEOUT_MS, maxTokens = 100 }: WriterOptions): Write {
   return async (instructions, input) => {
     const { response, json } = await post(`${baseUrl}/v1beta/interactions`, apiKey, timeoutMs, {
       model,
       system_instruction: instructions,
       input,
       // More thinking took longer and used up the tokens before the text was written.
-      generation_config: { thinking_level: "minimal", max_output_tokens: 100 },
+      generation_config: { thinking_level: "minimal", max_output_tokens: maxTokens },
       store: false,
     });
     if (!response.ok) throw new Error(`Gemini answered ${String(response.status)}`);

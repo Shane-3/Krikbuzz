@@ -52,5 +52,20 @@ export interface RoundEndMessage {
   result: string;
 }
 
+/** What an innings was about. It follows the last ball of the innings by a moment, or by some seconds if an AI words it. */
+export interface SummaryMessage {
+  type: "summary";
+  matchId: string;
+  /** The ball that ended the innings. */
+  ballSeq: number;
+  round: number;
+  innings: 1 | 2;
+  /** The score, and what the other side needs or who won. */
+  summary: string;
+  highlights: [string, string, string];
+  /** Code chooses the highlights and counts every number. `live`: an AI worded them. `template`: code did. */
+  source: "live" | "template";
+}
+
 /** Everything sent to all fans of a match that is not a ball. Unlike a ball, a lost one is not repaired. */
-export type MatchEvent = PredictionResultMessage | LeaderboardMessage | RoundEndMessage | ChatMessage | CommentaryMessage;
+export type MatchEvent = PredictionResultMessage | LeaderboardMessage | RoundEndMessage | SummaryMessage | ChatMessage | CommentaryMessage;

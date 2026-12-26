@@ -43,8 +43,8 @@ const NUMBER_WORDS = new Map<string, number>([
  * sentence, where both have a capital letter, so only these and the names in the facts may stand there.
  */
 const OPENERS = new Set(
-  `a absolute absolutely alert all along an and another at away back bat beaten beats big blocked bowler brave brilliant brilliantly brutal bang boom busy but
-  cheeky chipped clean cleanly clears close costly crashed crunched crowd dead deep deflected disaster dispatched down easy edged effortless enormous expensive
+  `a absolute absolutely after alert all along an and another at away back bat beaten beats big blocked bowler brave brilliant brilliantly brutal bang boom busy but
+  cheeky chipped clean cleanly clears close costly crashed crunched crowd dead deep deflected disaster dispatched down during easy edged effortless enormous expensive
   excellent fine from full game gift give glorious go goes gone good great hard hauled heartbreak held high hit huge in incredible into it just killed
   lands launched leaned let lightning line lofted long lovely loud magnificent massive middled miles missed monster monstrous never nicely no nobody not nothing
   off on out over overstepped oh past patience perfect picked placed played plumb pressure pure quick radar right rolled runs safe seen sensible sent sharp short simple smashed

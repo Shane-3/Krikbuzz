@@ -12,6 +12,8 @@ const BIG_STAND = 50;
  * a false sentence that sounds right, such as 24 wickets for 3 runs.
  */
 export interface Draft {
+  /** What the sentence is about, so that an AI can fit its words to it without seeing the facts. */
+  about: string;
   text: string;
   values: Readonly<Record<string, string>>;
 }
@@ -29,8 +31,8 @@ function summary({ state }: InningsStory, team: string, after: After): Draft {
   const allOut = inningsEnd(state) === "all_out";
   const innings = allOut ? "{team} were all out for {score} in {overs}." : "{team} made {score} in {overs}.";
   const values = { team, score: allOut ? count(runs, "run") : `${String(runs)} for ${String(wickets)}`, overs: oversOf(legalBalls) };
-  if ("result" in after) return { text: `{result}. ${innings}`, values: { ...values, result: after.result } };
-  return { text: `${innings} {chase}.`, values: { ...values, chase: `${after.chaser} need ${count(runs + 1, "run")} to win` } };
+  if ("result" in after) return { about: "the end of the match, and what the side batting second made", text: `{result}. ${innings}`, values: { ...values, result: after.result } };
+  return { about: "the end of the first innings, and what the other side now needs", text: `${innings} {chase}.`, values: { ...values, chase: `${after.chaser} need ${count(runs + 1, "run")} to win` } };
 }
 
 function highlights({ state, stands, overs }: InningsStory): [Draft, Draft, Draft] {
@@ -39,11 +41,12 @@ function highlights({ state, stands, overs }: InningsStory): [Draft, Draft, Draf
   const stand = best(stands, (a, b) => a.runs - b.runs);
   const over = best(overs, (a, b) => a.runs - b.runs);
 
-  const topScore = { text: "{batter} made {runs} from {balls}.", values: { batter: surname(batterName), runs: count(batter.runs, "run"), balls: count(batter.balls, "ball") } };
-  const bigOver = { text: "{bowler} gave away {runs} in {over}.", values: { bowler: surname(over.bowler), runs: count(over.runs, "run"), over: `over ${String(overs.indexOf(over) + 1)}` } };
-  const bigStand = { text: "{pair} put on {runs} from {balls}.", values: { pair: stand.batters.map(surname).join(" and "), runs: count(stand.runs, "run"), balls: count(stand.balls, "ball") } };
+  const topScore = { about: "the best batter of the innings", text: "{batter} made {runs} from {balls}.", values: { batter: surname(batterName), runs: count(batter.runs, "run"), balls: count(batter.balls, "ball") } };
+  const bigOver = { about: "the over with the most runs, and who bowled it", text: "{bowler} gave away {runs} in {over}.", values: { bowler: surname(over.bowler), runs: count(over.runs, "run"), over: `over ${String(overs.indexOf(over) + 1)}` } };
+  const bigStand = { about: "the biggest partnership of the innings", text: "{pair} put on {runs} from {balls}.", values: { pair: stand.batters.map(surname).join(" and "), runs: count(stand.runs, "run"), balls: count(stand.balls, "ball") } };
   if (bowler.wickets === 0) return [topScore, bigOver, bigStand];
   const topBowler = {
+    about: "the best bowler of the innings",
     text: "{bowler} took {wickets} for {runs} in {overs}.",
     values: { bowler: surname(bowlerName), wickets: count(bowler.wickets, "wicket"), runs: count(bowler.runs, "run"), overs: oversOf(bowler.legalBalls) },
   };
@@ -72,7 +75,8 @@ export function fill(text: string, values: Draft["values"]): string {
 /** The words of an AI with the facts filled in, or null if it did anything but reword the draft. */
 export function reworded(text: string, draft: Draft): string | null {
   const slots = (of: string) => (of.match(/\{\w+\}/g) ?? []).sort().join();
-  if (slots(text) !== slots(draft.text) || !/[.!]$/.test(text)) return null;
+  // Two slots side by side are two sentences run together: "Mariners won by 9 wickets Mariners made 177".
+  if (slots(text) !== slots(draft.text) || !/[.!]$/.test(text) || /\}\s*\{/.test(text)) return null;
   const filled = fill(text, draft.values);
   // No number is allowed beside the slots, and no name either.
   return filled.length <= MAX_LENGTH && isGrounded(filled, { terms: Object.values(draft.values), numbers: [] }) ? filled : null;

@@ -1,4 +1,4 @@
-import { ballMessage, type BallMessage, type Random, type RoundEndMessage } from "@krikbuzz/shared";
+import { ballMessage, inningsEnd, type BallMessage, type Random, type RoundEndMessage } from "@krikbuzz/shared";
 import type pg from "pg";
 import { bowl, StaleLeaderError, type StoredBall } from "./bowl.js";
 import type { AskedOutcome } from "./odds.js";
@@ -16,6 +16,8 @@ export interface BowlOptions {
   onBall?: (ball: BallMessage) => Promise<void>;
   /** Called with the last ball of each over, after it is published. Nothing waits for it. */
   onOverEnd?: (ball: StoredBall) => Promise<void>;
+  /** Called with the last ball of each innings, after it is published. Nothing waits for it, so it may be slow. */
+  onInningsEnd?: (ball: BallMessage) => Promise<void>;
   /** Called after the last ball of a match, once the match is closed. Nothing waits for it. */
   onRoundEnd?: (message: RoundEndMessage) => Promise<void>;
   onError: (error: unknown) => void;
@@ -41,7 +43,7 @@ export async function bowlNext(options: BowlOptions, known: LoadedMatch | null, 
 }
 
 async function bowlFrom(options: BowlOptions, { round, match, lastSeq }: LoadedMatch, rand: Random, asked?: AskedOutcome) {
-  const { pool, matchId, onBall, onOverEnd, onRoundEnd, onError } = options;
+  const { pool, matchId, onBall, onOverEnd, onInningsEnd, onRoundEnd, onError } = options;
   const planned = nextDelivery(match, rand, asked);
   // The engine accepts the ball before it is stored, so the database never holds a ball it would reject.
   const next = applyToMatch(match, planned);
@@ -57,6 +59,7 @@ async function bowlFrom(options: BowlOptions, { round, match, lastSeq }: LoadedM
   const sent = message(stored);
   void onBall?.(sent).catch(onError);
   if (stored.overEnd !== null) void onOverEnd?.(stored).catch(onError);
+  if (inningsEnd(inningsOf(next, stored.innings)) !== null) void onInningsEnd?.(sent).catch(onError);
 
   // rebuildMatch closes a match that has ended and opens the next one, so the next ball follows without a pause.
   const after = next.ended ? await rebuildMatch(pool, matchId) : { round, match: next, lastSeq: stored.seq };

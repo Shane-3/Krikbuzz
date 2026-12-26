@@ -1,6 +1,7 @@
 import type { MatchEvent } from "@krikbuzz/shared";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import helmet from "helmet";
+import path from "node:path";
 import type pg from "pg";
 import type { Logger } from "pino";
 import { createTokens } from "../auth/token.js";
@@ -21,10 +22,12 @@ export interface AppOptions {
   moderate: Moderate;
   /** Sends a chat message to the fans of every instance. */
   tell: (event: MatchEvent) => Promise<void>;
+  /** The folder of the built web app, or null to serve the API only. */
+  webDir: string | null;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell, webDir }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -49,11 +52,23 @@ export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell }: 
   };
   app.use("/api/matches", chatRouter({ pool, tokens, limiter, moderate, tell, onError, onUnchecked }));
 
+  if (webDir !== null) app.use(webApp(webDir));
+
   app.use((_req, _res, next) => {
     next(new HttpError(404, "not_found", "There is nothing at this address."));
   });
   app.use(errorHandler(logger));
   return app;
+}
+
+/** The page is checked on every visit. The files it names carry a hash of their content, so they never change. */
+function webApp(webDir: string): RequestHandler {
+  const assets = path.join(webDir, "assets") + path.sep;
+  return express.static(webDir, {
+    setHeaders: (res, file) => {
+      res.setHeader("Cache-Control", file.startsWith(assets) ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  });
 }
 
 /** Method, path, status and time only: headers can carry a token and query strings can carry text. */

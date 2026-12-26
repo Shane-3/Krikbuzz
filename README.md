@@ -12,14 +12,14 @@ cp .env.example .env      # local values only; they work with docker-compose.yml
 npm run db:up             # PostgreSQL on port 5433 and Redis on 6379, this machine only
 npm run db:migrate
 npm run check             # types, lint, unit and integration tests
-npm run dev               # the API on http://localhost:3000 and the live match, restarting on change
+npm run dev               # the page on http://localhost:5173, the API on 3000 and the live match, all watching
 ```
 
 Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
 
 ## Deployment
 
-Live: https://16-4-133-124.sslip.io (API and WebSocket so far; the web app is still to come)
+Live: https://16-4-133-124.sslip.io
 
 One AWS server runs `deploy/compose.yml`: Caddy for HTTPS, two copies of the app, PostgreSQL, Redis and a daily backup. On a new server with Docker:
 
@@ -63,3 +63,4 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-25 | Server M5b, part 1: the local abuse filter (M5.3, part of M5.4 and M5.5) | Wrote a test set of 153 chat lines in English, Hindi and Tamil before the filter, then failing tests, then a word list that sees through spaces, symbols, repeated letters and other alphabets; planted 12 bugs in two rounds, which showed four weak tests and one rule that was not needed; `npm run eval` gives 86.8% of abuse blocked by the filter alone, below the target of 95%, and no clean line blocked. AI wrote both the lines and the list, so the figure is kinder than real use | Approved M5b |
 | 2026-12-25 | Server M5b, part 2: the AI check of chat (M5.5, M6.7, part of M5.4) | Checked the model, format and limits in Google's documentation; wrote failing tests against a fake Gemini server, then the request with a limit of 1.5 s, a daily cap counted in the database, and the fallback to the local filter; planted 11 bugs: ten were caught, and the last showed that the day of the count was not tested, so that was added. Not yet measured with the real model, because there is no key yet | |
 | 2026-12-26 | Server M5b, part 3: measured with the real model (M5.4) | Ran `npm run eval` on two models; it showed that Google refuses hateful text in another way than its reference page says, so such a message was let through: wrote the failing test, then the fix. With `gemini-decision-2`, 100% of the abuse is blocked and 1 of 85 clean lines is wrongly blocked | Created the Gemini key; approved `gemini-decision-2` in place of version 1 if it scored better, and releasing chat once the targets were met |
+| 2026-12-26 | Web M7, part 1: the match screen (M7.1, M7.2 for the score and balls, part of M7.4) | Wrote failing tests, then the match snapshot, the match built in the browser by the same engine as the server, the connection that survives a lost network, and the screen from DESIGN.md: score, over, over wall and ball by ball; planted 18 bugs, and two showed missing tests; screenshots in a real browser showed two faults that no test had caught, a row too wide at 320 px and first-innings balls in the wrong colour | Approved the match screen, its packages and the order of the work that is left |

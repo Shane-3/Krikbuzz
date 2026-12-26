@@ -47,6 +47,8 @@ export interface TestAppOptions {
   tell?: (event: MatchEvent) => Promise<void>;
   /** The AI that checks chat. Without it, the local filter works alone. */
   decide?: Decide;
+  /** The folder of the built web app. */
+  webDir?: string;
 }
 
 /** The whole app on a free port, with a log the test can read. */
@@ -69,7 +71,7 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
   };
   const { tell = toOwnFans, decide = null } = options;
   const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell }));
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell, webDir: options.webDir ?? null }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

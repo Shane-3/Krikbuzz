@@ -2,8 +2,11 @@
 *
 !package.json
 !package-lock.json
+!tsconfig.base.json
 !shared
 !server
+!web
+web/dist
 **/node_modules
 **/.env*
 **/*.test.ts

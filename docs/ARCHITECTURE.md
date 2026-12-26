@@ -87,7 +87,9 @@ server/src/
   ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
-web/src/       match/, chat/, ask/, auth/, ui/, live/useMatchStream.ts
+web/src/       live/ (match.ts builds the match from balls with the shared engine; stream.ts loads, joins and
+               reconnects; useMatchStream.ts ties it to React), match/ (the screen), styles.css (the tokens);
+               chat/, ask/, auth/ to come. The server serves the built files itself, so page and API share one address
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 

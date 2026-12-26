@@ -1,4 +1,6 @@
 // The app process: migrations, the HTTP API and the live match. npm run dev runs it, watching.
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pino } from "pino";
 import { z } from "zod";
@@ -13,6 +15,9 @@ import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
 import { announceOver } from "./play/announce.js";
 import { createRedis } from "./redis/client.js";
 import { createLimiter } from "./redis/rateLimit.js";
+
+/** Made by `npm run build`. Without it, as in development, Vite serves the page. */
+const WEB_DIR = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 // Checked once at start, so a missing setting stops the process at once instead of failing later.
 // The values are never logged: DATABASE_URL holds a password, and JWT_SECRET can sign in as anyone.
@@ -53,7 +58,7 @@ const moderate = createModerator({
   },
 });
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell });
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });

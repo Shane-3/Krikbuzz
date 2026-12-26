@@ -12,7 +12,7 @@ import {
   type WicketKind,
 } from "@krikbuzz/shared";
 import type { OverEnd } from "./bowl.js";
-import { pickWeighted, SHOTS, type Outcome, type Phase, OUTCOMES, WICKET_CHANCE, WICKET_KINDS } from "./odds.js";
+import { ASKED, pickWeighted, SHOTS, type AskedOutcome, type Phase, OUTCOMES, WICKET_CHANCE, WICKET_KINDS } from "./odds.js";
 import type { Team } from "./teams.js";
 
 /**
@@ -47,16 +47,19 @@ export function newMatch(home: Team, away: Team): MatchState {
   return { innings: 1, batting: home, bowling: away, first: null, current: emptyInnings(), deliveriesThisOver: 0, ended: false };
 }
 
-export function nextDelivery(match: MatchState, rand: Random): PlannedBall {
+/** `asked` sets what happens on the ball. Who bats, who bowls and how a batter gets out still follow the rules. */
+export function nextDelivery(match: MatchState, rand: Random, asked?: AskedOutcome): PlannedBall {
   if (match.ended) throw new Error("the match has ended");
   const s = match.current;
   const batter = s.crease.striker ?? nextBatter(match, []);
   const nonStriker = s.crease.nonStriker ?? nextBatter(match, [batter]);
   const bowler = s.bowling.current ?? chooseBowler(match, rand);
 
-  const outcome = pickWeighted(rand, OUTCOMES[phaseOf(s.legalBalls)]);
+  const phase = phaseOf(s.legalBalls);
+  const outcome = asked === undefined ? pickWeighted(rand, OUTCOMES[phase]) : ASKED[asked];
+  const isOut = asked === undefined ? rand() < WICKET_CHANCE[phase] * outcome.wicketChance : asked === "wicket";
   let d: Delivery = { batter, nonStriker, bowler, runs: outcome.runs, extraType: outcome.extraType, byeType: outcome.byeType, wicket: null };
-  d = maybeWicket(match, d, outcome, rand);
+  if (isOut) d = withWicket(match, d, rand);
 
   const [shot, zone] = pickWeighted(rand, SHOTS[shotKey(d)]);
   return { innings: match.innings, over: Math.floor(s.legalBalls / BALLS_PER_OVER), delivery: match.deliveriesThisOver + 1, d, shot, zone };
@@ -130,8 +133,7 @@ function chooseBowler(match: MatchState, rand: Random): string {
   return pickWeighted(rand, best.map((name) => [name, 1] as const));
 }
 
-function maybeWicket(match: MatchState, d: Delivery, outcome: Outcome, rand: Random): Delivery {
-  if (rand() >= WICKET_CHANCE[phaseOf(match.current.legalBalls)] * outcome.wicketChance) return d;
+function withWicket(match: MatchState, d: Delivery, rand: Random): Delivery {
   const allowed = possibleWickets(match.current.freeHit, d);
   const kinds = WICKET_KINDS.filter(([kind]) => allowed.includes(kind));
   if (kinds.length === 0) return d;

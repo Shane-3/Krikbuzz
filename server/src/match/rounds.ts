@@ -18,10 +18,12 @@ export interface LoadedMatch {
 /**
  * Rebuilds the current round by running its stored balls through the engine again. Nothing
  * important lives only in memory, so a restarted process carries on exactly where the last one
- * stopped. Called by the leader before it bowls, when no one else is writing.
+ * stopped. The leader and an admin can both be bowling, so last_seq is read before the balls: a ball stored
+ * during the reading then makes last_seq too old, and storeBall refuses the next ball instead of trusting this.
  * A round that ended without being closed (a stop between its last ball and finishRound) is closed here.
  */
 export async function rebuildMatch(pool: pg.Pool, matchId: string): Promise<LoadedMatch> {
+  const seq = await lastSeq(pool, matchId);
   const round = await currentRound(pool, matchId);
   const balls = await pool.query<BallRow>(
     `SELECT ${BALL_ROW_COLUMNS} FROM balls WHERE match_id = $1 AND round = $2 ORDER BY seq`,
@@ -35,7 +37,7 @@ export async function rebuildMatch(pool: pg.Pool, matchId: string): Promise<Load
     await finishRound(pool, matchId, round, match);
     return rebuildMatch(pool, matchId);
   }
-  return { round, match, lastSeq: await lastSeq(pool, matchId) };
+  return { round, match, lastSeq: seq };
 }
 
 /**

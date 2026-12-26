@@ -73,7 +73,7 @@ server/src/
   http/        app.ts (Helmet, 10 KB bodies, request log, error handler), errors.ts, params.ts, one file per route group;
                auth.ts also has requireUser, which every signed-in route calls
   auth/        password.ts (argon2id), token.ts (JWT: who, never which role), users.ts (the only queries on users)
-  match/       bowl.ts (the ball transaction), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
+  match/       bowl.ts (the ball transaction), next-ball.ts (plans, stores and publishes one, for the leader and an admin), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
@@ -122,6 +122,8 @@ sequenceDiagram
 **Pace.** The simulator bowls every 2.5 s. The brief allows 3 s, and the difference absorbs timer drift. A simulated match averages 239 deliveries, about 10 minutes. There is no pause at the innings break or restart.
 
 **One simulator.** Both apps try `pg_try_advisory_lock` every 250 ms; the holder bowls. If it dies, its database session ends, the lock is released, and the other app takes over and bowls at once. The worst gap is then one tick plus one try, about 2.75 s, under the 3 s limit; trying every second would allow 3.5 s. A graceful stop releases the lock first. As a fence, the ball transaction updates the match only `WHERE last_seq = $expected`, so a stale leader cannot write.
+
+**An admin's balls.** `simulate` runs on either instance, beside the leader. Both use `bowlNext`: if the fence on `last_seq` shows that someone else has bowled, the match is read again and the ball after theirs is bowled at once. Waiting for the next tick instead would leave a gap of up to two ticks, 5 s. `last_seq` is read before the balls, so a ball stored during the reading makes it too old, and the fence refuses the next one.
 
 **Restart.** State is rebuilt by folding the stored balls of the current round. Nothing important lives only in memory.
 

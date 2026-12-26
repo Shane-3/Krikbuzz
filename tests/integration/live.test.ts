@@ -7,6 +7,7 @@ import { rebuildMatch } from "../../server/src/match/rounds.js";
 import { applyToMatch, nextDelivery, overEndOf } from "../../server/src/match/simulator.js";
 import { startLive, type Live, type LiveOptions } from "../../server/src/match/live.js";
 import { placePrediction } from "../../server/src/play/predictions.js";
+import { bowlBalls } from "./helpers/bowl-balls.js";
 import { newFan } from "./helpers/fans.js";
 import { createTestDb, type TestDb } from "./helpers/test-db.js";
 import { waitFor } from "./helpers/wait.js";
@@ -133,6 +134,23 @@ describe("the live match", { timeout: 40_000 }, () => {
     const before = a.published.length;
     await waitFor("5 more balls from the leader", () => a.published.length >= before + 5);
     expect(consecutive(await storedSeqs())).toBe(true);
+  });
+
+  it("loses no tick when someone else bowls between two of them (M2.7)", async () => {
+    const tickMs = 600;
+    const a = instance(tickMs);
+    await waitFor("3 balls", () => a.published.length >= 3);
+    await new Promise((resolve) => setTimeout(resolve, tickMs / 2));
+    const [other] = await bowlBalls(db.pool, 1);
+    await waitFor("3 more balls", () => a.published.length >= 6);
+
+    const rows = await db.pool.query<{ seq: string; created_at: Date }>("SELECT seq, created_at FROM balls ORDER BY seq");
+    const times = rows.rows.map((row) => row.created_at.getTime());
+    // Giving up the tick would leave a gap of one and a half: in the live match 3.75 s, over the limit of 3 s.
+    expect(Math.max(...times.slice(1).map((time, i) => time - (times[i] ?? time)))).toBeLessThan(tickMs * 1.3);
+    expect(a.published.map((b) => b.seq)).not.toContain(other?.seq);
+    expect(consecutive(rows.rows.map((row) => Number(row.seq)))).toBe(true);
+    expect(a.errors).toEqual([]);
   });
 
   it("rolls straight into the next round when a match ends, and drops the rounds it does not keep (M2.7)", async () => {

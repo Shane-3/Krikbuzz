@@ -97,6 +97,20 @@ export const WICKET_KINDS: Weighted<WicketKind> = [
   ["stumped", 5],
 ];
 
+/** What an admin can ask for by name. "wicket" is a dot ball on which a batter is always out. */
+export const ASKED = {
+  "0": hit(0),
+  "1": hit(1),
+  "2": hit(2),
+  "3": hit(3),
+  "4": hit(4),
+  "6": hit(6),
+  wicket: hit(0),
+  wide: extra("wide", 1),
+  no_ball: extra("no_ball", 1),
+} as const satisfies Record<string, Outcome>;
+export type AskedOutcome = keyof typeof ASKED;
+
 type Shot = readonly [shot: string, zone: string];
 
 /** A shot and the part of the ground it went to, for each kind of delivery. Commentary uses these. */

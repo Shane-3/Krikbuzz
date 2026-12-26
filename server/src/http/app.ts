@@ -1,4 +1,4 @@
-import type { MatchEvent } from "@krikbuzz/shared";
+import type { BallMessage, MatchEvent } from "@krikbuzz/shared";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import helmet from "helmet";
 import path from "node:path";
@@ -6,12 +6,14 @@ import type pg from "pg";
 import type { Logger } from "pino";
 import { createTokens } from "../auth/token.js";
 import type { Moderate } from "../chat/moderation.js";
+import { announceOver } from "../play/announce.js";
 import type { Limiter } from "../redis/rateLimit.js";
 import { authRouter } from "./auth.js";
 import { chatRouter } from "./chat.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
 import { predictionsRouter } from "./predictions.js";
+import { simulateRouter } from "./simulate.js";
 
 export interface AppOptions {
   pool: pg.Pool;
@@ -20,14 +22,16 @@ export interface AppOptions {
   limiter: Limiter;
   /** Decides if a chat message is abuse. */
   moderate: Moderate;
-  /** Sends a chat message to the fans of every instance. */
+  /** Sends a chat message, or the result of an over, to the fans of every instance. */
   tell: (event: MatchEvent) => Promise<void>;
+  /** Sends a stored ball to the fans of every instance. */
+  publish: (ball: BallMessage) => Promise<void>;
   /** The folder of the built web app, or null to serve the API only. */
   webDir: string | null;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell, webDir }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell, publish, webDir }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -43,14 +47,15 @@ export function createApp({ pool, logger, jwtSecret, limiter, moderate, tell, we
   const tokens = createTokens(jwtSecret);
   app.use("/api", authRouter(pool, tokens, limiter));
   app.use("/api/matches", matchesRouter(pool), predictionsRouter(pool, tokens));
-  const onError = (error: unknown) => {
-    logger.error({ err: error }, "chat");
+  const report = (what: string) => (error: unknown) => {
+    logger.error({ err: error }, what);
   };
+  app.use("/api/matches", simulateRouter({ pool, tokens, limiter, publish, onOverEnd: (ball) => announceOver(pool, ball, tell), onError: report("simulate") }));
   // The id only, so the text can be looked up but never sits in the log.
   const onUnchecked = (messageId: number) => {
     logger.warn({ messageId }, "chat message stored after the local filter only");
   };
-  app.use("/api/matches", chatRouter({ pool, tokens, limiter, moderate, tell, onError, onUnchecked }));
+  app.use("/api/matches", chatRouter({ pool, tokens, limiter, moderate, tell, onError: report("chat"), onUnchecked }));
 
   if (webDir !== null) app.use(webApp(webDir));
 

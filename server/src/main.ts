@@ -58,7 +58,7 @@ const moderate = createModerator({
   },
 });
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, publish: sender.publish, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });

@@ -14,3 +14,10 @@ export async function newFan(pool: pg.Pool, name: string, email = `${name}@examp
   if (user === null) throw new Error(`${email} is taken`);
   return { id: user.id, token: await createTokens(TEST_JWT_SECRET).sign(user.id) };
 }
+
+/** No route can make an admin (M1.4), so tests do it as the seed script does: in the database. */
+export async function newAdmin(pool: pg.Pool, name: string): Promise<TestFan> {
+  const admin = await newFan(pool, name);
+  await pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [admin.id]);
+  return admin;
+}

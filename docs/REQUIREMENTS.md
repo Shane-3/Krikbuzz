@@ -19,7 +19,7 @@ Paths, field names and tool names are fixed. Do not rename them.
 | `GET /api/matches/:id/leaderboard` | open | 200 `{leaderboard:[{rank,name,points,...}]}` | 404 |
 | `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 422 `blocked`, 429 `rate_limited` |
 | `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer}` | 400, 401, 429 |
-| `POST /api/matches/:id/simulate` `{count?,outcome?}` | admin | 200 `{balls:[...]}` | 401 no token, 403 fan |
+| `POST /api/matches/:id/simulate` `{count?,outcome?}` | admin | 200 `{balls:[...]}` | 400, 401 no token, 403 fan, 404, 429 |
 | `WS /ws?matchId=<id>&since=<seq>` | open | messages below | close code 4404 for an unknown match |
 
 Added for our own client: `GET /api/me`, `GET /api/matches/:id` (snapshot), `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`.
@@ -72,6 +72,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | `since` is missing | It counts as 0, on REST and on WebSocket |
 | `since` is ahead of the match | WebSocket sends `reset`, then every ball. It means the database was started again |
 | `since` is not a whole number | REST answers 400. WebSocket closes with 4400 |
+| What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
+| How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |
 | `since` older than retained balls | REST returns all retained balls plus `"truncated": true`; WebSocket sends `reset` first |
 

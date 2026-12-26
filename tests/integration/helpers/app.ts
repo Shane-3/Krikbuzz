@@ -1,4 +1,4 @@
-import type { MatchEvent } from "@krikbuzz/shared";
+import type { BallMessage, MatchEvent } from "@krikbuzz/shared";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -45,6 +45,8 @@ export interface TestAppOptions {
   sockets?: SocketLimits | false;
   /** Where chat goes: straight to this app's own fans, unless a test sends it through Redis. */
   tell?: (event: MatchEvent) => Promise<void>;
+  /** Where an admin's balls go: straight to this app's own fans, unless a test says otherwise. */
+  publish?: (ball: BallMessage) => Promise<void>;
   /** The AI that checks chat. Without it, the local filter works alone. */
   decide?: Decide;
   /** The folder of the built web app. */
@@ -69,9 +71,13 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
     hub.tell(event);
     return Promise.resolve();
   };
-  const { tell = toOwnFans, decide = null } = options;
+  const ballToOwnFans = (ball: BallMessage) => {
+    hub.publish(ball);
+    return Promise.resolve();
+  };
+  const { tell = toOwnFans, publish = ballToOwnFans, decide = null } = options;
   const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell, webDir: options.webDir ?? null }));
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell, publish, webDir: options.webDir ?? null }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

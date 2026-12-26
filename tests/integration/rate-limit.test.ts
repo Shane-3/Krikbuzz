@@ -47,6 +47,21 @@ describe("the limiter", () => {
     expect(answers.filter((a) => a.allowed)).toHaveLength(3);
   });
 
+  it("counts several at once, all or none, and says when there is room for that many", async () => {
+    const limiter = createLimiter(await redisFor(), () => undefined);
+    const short: Limit = { name: "several", max: 3, windowMs: 2_000 };
+    expect((await limiter.take(short, "a", 1)).allowed).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect((await limiter.take(short, "a", 2)).allowed).toBe(true);
+    // Room for one comes when the first is old, in 1 s. Room for two needs the second as well, in 2 s.
+    expect(await limiter.take(short, "a", 1)).toEqual({ allowed: false, retryAfterS: 1 });
+    expect(await limiter.take(short, "a", 2)).toEqual({ allowed: false, retryAfterS: 2 });
+    const all = await limiter.take(short, "b", 3);
+    expect(all.allowed).toBe(true);
+    if (all.allowed) await all.giveBack();
+    expect((await limiter.take(short, "b", 3)).allowed).toBe(true);
+  });
+
   it("forgets each try when it is a window old, and refused tries do not extend the wait", async () => {
     const limiter = createLimiter(await redisFor(), () => undefined);
     const short: Limit = { name: "short", max: 1, windowMs: 400 };

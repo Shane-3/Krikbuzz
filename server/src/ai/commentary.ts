@@ -5,6 +5,7 @@ import { bankLine } from "./bank.js";
 import { takeCall } from "./budget.js";
 import type { Write } from "./gemini.js";
 import { factsOf, isGrounded } from "./grounding.js";
+import { repeat } from "./repeat.js";
 
 /** Two lines of text on a phone, as for the lines of the bank. */
 const MAX_LENGTH = 72;
@@ -76,20 +77,7 @@ export function createCommentator({ pool, write, watched, dailyCap, tell, onErro
       await keepAndTell(ball, (await writtenLine(ball)) ?? bankLine(ball));
     },
     fillGaps,
-    keepFilling(matchId, everyMs = FILL_MS) {
-      let running: Promise<void> = Promise.resolve();
-      const fill = () => {
-        running = running.then(() => fillGaps(matchId)).catch(onError);
-      };
-      fill();
-      const timer = setInterval(fill, everyMs);
-      return {
-        async stop() {
-          clearInterval(timer);
-          await running;
-        },
-      };
-    },
+    keepFilling: (matchId, everyMs = FILL_MS) => repeat(() => fillGaps(matchId), everyMs, onError),
   };
 }
 

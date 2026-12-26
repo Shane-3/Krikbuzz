@@ -59,6 +59,17 @@ describe("what is said about an innings (G2)", () => {
     expect(texts(inningsDrafts(story, "Falcons", { result: "Mariners won by 9 runs" }))[0]).toBe("Mariners won by 9 runs. Falcons made 5 for 1 in 0.3 overs.");
   });
 
+  it("prefers the bowler who gave away less, if two took as many wickets", () => {
+    const wicket = (playerOut: string) => ({ kind: "bowled" as const, playerOut, fielder: null });
+    const over = (bowler: string, first: Partial<Delivery>, batter: string, nonStriker: string) => [ball({ bowler, batter, nonStriker, ...first }), ...Array.from({ length: 5 }, () => ball({ bowler, batter, nonStriker }))];
+    // Kolhe gives away 4 runs and a wicket, and then Lele a wicket and nothing else.
+    const balls = [
+      ...over("S. Kolhe", { runs: { bat: 4, extras: 0 } }, "R. Vettath", "A. Pereira").slice(0, 5), ball({ wicket: wicket("R. Vettath") }),
+      ...over("B. Lele", {}, "A. Pereira", "K. Mundkur").slice(0, 5), ball({ bowler: "B. Lele", batter: "A. Pereira", nonStriker: "K. Mundkur", wicket: wicket("A. Pereira") }),
+    ];
+    expect(texts(inningsDrafts(storyOf(balls), "Mariners", { chaser: "Falcons" }))[2]).toBe("Lele took 1 wicket for 0 runs in 1 over.");
+  });
+
   it("still has three highlights if no wicket fell", () => {
     const story = storyOf([ball({ runs: { bat: 6, extras: 0 } })], 5);
     expect(texts(inningsDrafts(story, "Falcons", { result: "Falcons won by 10 wickets" })).slice(1)).toEqual([

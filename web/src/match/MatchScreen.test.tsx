@@ -188,6 +188,8 @@ describe("the summary of an innings (G2)", () => {
     const text = feed({ summaries: [summaryOf({ round: start.round - 1, innings: 1, ballSeq: first - 100 }), summaryOf({ round: start.round - 1, innings: 2, ballSeq: first - 1 })] }, start);
     expect(text).toMatch(/0\.1 .*End of the last match Mariners were all out/);
     expect(text.match(/End of/g)).toHaveLength(1);
+    // Until the summary of its chase comes, that of its first innings must not stand in for it.
+    expect(feed({ summaries: [summaryOf({ round: start.round - 1, innings: 1, ballSeq: first - 100 })] }, start)).not.toContain("End of");
   });
 
   it("says when an AI worded it, and is text and never HTML", () => {

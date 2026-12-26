@@ -15,3 +15,4 @@ export * from "./messages/prediction.js";
 export * from "./messages/events.js";
 export * from "./messages/chat.js";
 export * from "./play/points.js";
+export * from "./play/describe.js";

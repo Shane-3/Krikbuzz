@@ -15,5 +15,6 @@ export * from "./messages/match.js";
 export * from "./messages/prediction.js";
 export * from "./messages/events.js";
 export * from "./messages/chat.js";
+export * from "./messages/ask.js";
 export * from "./play/points.js";
 export * from "./play/describe.js";

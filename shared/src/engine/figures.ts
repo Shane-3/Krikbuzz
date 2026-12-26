@@ -77,3 +77,13 @@ export function updateExtras(extras: Extras, d: Delivery): Extras {
     }
   }
 }
+
+export function totalExtras({ wides, noBalls, byes, legByes }: Extras): number {
+  return wides + noBalls + byes + legByes;
+}
+
+/** Fours and sixes of an innings, or of both. */
+export function boundaries(...innings: readonly { batters: Record<string, BatterFigures> }[]): { fours: number; sixes: number } {
+  const batters = innings.flatMap((state) => Object.values(state.batters));
+  return batters.reduce((sum, { fours, sixes }) => ({ fours: sum.fours + fours, sixes: sum.sixes + sixes }), { fours: 0, sixes: 0 });
+}

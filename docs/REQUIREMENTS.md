@@ -22,7 +22,7 @@ Paths, field names and tool names are fixed. Do not rename them.
 | `POST /api/matches/:id/simulate` `{count?,outcome?}` | admin | 200 `{balls:[...]}` | 400, 401 no token, 403 fan, 404, 429 |
 | `WS /ws?matchId=<id>&since=<seq>` | open | messages below | close code 4404 for an unknown match |
 
-Added for our own client: `GET /api/me`, `GET /api/matches/:id` (snapshot), `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`.
+Added for our own client: `GET /api/me`, `GET /api/matches/:id` (snapshot), `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/summaries`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`.
 
 Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predict over 14."}}`.
 
@@ -80,6 +80,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | What is in the scorecard? | `{scorecard, last}`: the match in play and the one before it, or `null` if there is none. Each has `round`, `innings` and `result`, which is `null` until the match ends. The chase is there as soon as the first innings has ended |
 | What is in an innings of the scorecard? | `team`, `runs`, `wickets`, `overs`, `runRate`, `target`, `batters` in the order they came in, each with `out` (`kind`, `bowler`, `fielder`) or `null`, `extras` with their `total`, `fallOfWickets` with the score just after each, and `bowlers` with `economy`. 404 for an unknown match |
 | What does `round_end` carry? | `matchId`, `ballSeq` of the last ball, `round` and `result`, such as "Falcons won by 3 wickets". It is sent once the next match is open, so the scorecard then has this one as `last`. A lost one is not sent again; the balls tell the same |
+| What does `summary` carry? | `matchId`, `ballSeq` of the ball that ended the innings, `round`, `innings`, `summary`, `highlights` (always 3 texts) and `source`: `live` (an AI worded it) or `template` (code did). Code chooses the highlights and writes every number and name, for both |
+| Where is the summary of an earlier innings? | `GET /api/matches/:id/summaries`, open to everyone, gives `{summaries:[...]}`: those of the match in play and the one before it, oldest first. 404 for an unknown match |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |

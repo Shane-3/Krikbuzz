@@ -47,8 +47,8 @@ beforeAll(async () => {
   target = await openTarget();
   fan = good(await post("/api/auth/signup", newAccount), 201, shapes.SignedIn).token;
   admin = good(await post("/api/auth/login", target.admin), 200, shapes.SignedIn).token;
-  // Something to look at: a whole over and more. An admin can bowl 30 balls a minute, and the tests below need 13.
-  if (!target.live) for (let i = 0; i < 2; i++) good(await post(`${DEMO}/simulate`, { count: 6 }, admin), 200, shapes.BowledBalls);
+  // Something to look at: a whole over and more, and six wickets, so that the innings can end below. An admin can bowl 30 balls a minute, and the tests need 17.
+  if (!target.live) for (const outcome of ["wicket", "1"]) good(await post(`${DEMO}/simulate`, { count: 6, outcome }, admin), 200, shapes.BowledBalls);
 }, 60_000);
 afterAll(async () => {
   await target.close();
@@ -244,5 +244,17 @@ describe("WS /ws", () => {
     expect([unknown.closeCode(), wrong.closeCode()]).toEqual([4404, 4400]);
   });
 
-  it.todo("summary is in REQUIREMENTS.md and not built yet");
+  it("sends a summary when an innings ends, and GET /api/matches/:id/summaries then has the same one (G2)", async ({ skip }) => {
+    fails(await get(`${NOWHERE}/summaries`), 404, "not_found");
+    const { summaries } = good(await get(`${DEMO}/summaries`), 200, shapes.Summaries);
+    expect(summaries.map(({ round, innings }) => round * 2 + innings)).toEqual(summaries.map(({ round, innings }) => round * 2 + innings).toSorted((a, b) => a - b));
+    skip(target.live, "an innings of the live match takes five minutes");
+    const socket = connect(`?matchId=demo&since=${String(await lastSeq())}`);
+    await waitFor("hello", () => socket.messages.length > 0);
+    good(await post(`${DEMO}/simulate`, { count: 4, outcome: "wicket" }, admin), 200, shapes.BowledBalls);
+    const sent = () => socket.messages.find((message) => message.type === "summary");
+    await waitFor("the summary", () => sent() !== undefined);
+    expect(shapes.Message.parse(sent())).toMatchObject({ ballSeq: socket.balls().at(-1)?.seq, innings: 1 });
+    expect(good(await get(`${DEMO}/summaries`), 200, shapes.Summaries)).toEqual({ summaries: [sent()] });
+  });
 });

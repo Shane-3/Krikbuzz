@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createAsker } from "./ai/ask/ask.js";
 import { createCommentator } from "./ai/commentary.js";
 import { createChooser, createGemini, createWriter } from "./ai/gemini.js";
+import { createSummarizer, SUMMARY_WRITER } from "./ai/summary.js";
 import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
@@ -38,6 +39,8 @@ const env = z
     AI_ASK_DAILY: z.coerce.number().int().min(0).default(3_000),
     // Google does not publish the free limit of the writing model. Others report about 500 a day.
     AI_COMMENTARY_DAILY: z.coerce.number().int().min(0).default(400),
+    // Two for a match, and the same model as commentary, so they share its limit.
+    AI_SUMMARY_DAILY: z.coerce.number().int().min(0).default(80),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
   })
   .parse(process.env);
@@ -86,7 +89,19 @@ const commentator = createCommentator({
 });
 const lineKeeper = commentator.keepFilling("demo");
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, ask, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
+const summarizer = createSummarizer({
+  pool,
+  write: env.GEMINI_API_KEY === "" ? null : createWriter({ apiKey: env.GEMINI_API_KEY, ...SUMMARY_WRITER }),
+  watched: () => isWatched(redis, "demo"),
+  dailyCap: env.AI_SUMMARY_DAILY,
+  tell: sender.tell,
+  onError: (error) => {
+    logger.error({ err: error }, "summary");
+  },
+});
+const summaryKeeper = summarizer.keepFilling("demo");
+
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, ask, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, onInningsEnd: summarizer.onInningsEnd, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
@@ -112,6 +127,7 @@ const live = startLive({
   publish: sender.publish,
   onBall: commentator.onBall,
   onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
+  onInningsEnd: summarizer.onInningsEnd,
   onRoundEnd: sender.tell,
   onError: (error) => {
     logger.error({ err: error }, "live match");
@@ -127,6 +143,7 @@ async function shutdown(signal: string): Promise<void> {
   await live.stop();
   audience.stop();
   await lineKeeper.stop();
+  await summaryKeeper.stop();
   realtime.close();
   await new Promise<void>((resolve) => {
     server.close(() => {

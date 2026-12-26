@@ -33,12 +33,14 @@ export interface AppOptions {
   publish: (ball: BallMessage) => Promise<void>;
   /** Called with each ball an admin bowls, once it is sent. */
   onBall?: BowlOptions["onBall"];
+  /** Called with the ball of an admin that ends an innings, once it is sent. */
+  onInningsEnd?: BowlOptions["onInningsEnd"];
   /** The folder of the built web app, or null to serve the API only. */
   webDir: string | null;
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tell, publish, onBall, webDir }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tell, publish, onBall, onInningsEnd, webDir }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -57,7 +59,7 @@ export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tel
   const report = (what: string) => (error: unknown) => {
     logger.error({ err: error }, what);
   };
-  app.use("/api/matches", simulateRouter({ pool, tokens, limiter, publish, ...(onBall && { onBall }), onOverEnd: (ball) => announceOver(pool, ball, tell), onRoundEnd: tell, onError: report("simulate") }));
+  app.use("/api/matches", simulateRouter({ pool, tokens, limiter, publish, ...(onBall && { onBall }), ...(onInningsEnd && { onInningsEnd }), onOverEnd: (ball) => announceOver(pool, ball, tell), onRoundEnd: tell, onError: report("simulate") }));
   // The id only, so the text can be looked up but never sits in the log.
   const onUnchecked = (messageId: number) => {
     logger.warn({ messageId }, "chat message stored after the local filter only");

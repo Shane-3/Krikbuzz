@@ -6,6 +6,7 @@ import { pino } from "pino";
 import { createAsker } from "../../../server/src/ai/ask/ask.js";
 import { createCommentator } from "../../../server/src/ai/commentary.js";
 import type { Choose, Decide } from "../../../server/src/ai/gemini.js";
+import { createSummarizer } from "../../../server/src/ai/summary.js";
 import { createModerator } from "../../../server/src/chat/moderation.js";
 import { createApp } from "../../../server/src/http/app.js";
 import { createHub, type Hub } from "../../../server/src/live/hub.js";
@@ -53,7 +54,7 @@ export interface TestAppOptions {
   decide?: Decide;
   /** The AI that chooses what a question is about. Without it, the rules work alone. */
   choose?: Choose;
-  /** True to give each ball an admin bowls its line, from the bank. */
+  /** True to give each ball an admin bowls its line, from the bank, and each innings its summary. */
   commentary?: boolean;
   /** The folder of the built web app. */
   webDir?: string;
@@ -82,10 +83,12 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
     return Promise.resolve();
   };
   const { tell = toOwnFans, publish = ballToOwnFans, decide = null } = options;
-  const { onBall } = createCommentator({ pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError });
+  const noAi = { pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError };
+  const { onBall } = createCommentator(noAi);
+  const { onInningsEnd } = createSummarizer(noAi);
   const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
   const ask = createAsker({ pool, choose: options.choose ?? null, dailyCap: 1000, onError });
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, ask, tell, publish, ...(options.commentary && { onBall }), webDir: options.webDir ?? null }));
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, ask, tell, publish, ...(options.commentary && { onBall, onInningsEnd }), webDir: options.webDir ?? null }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

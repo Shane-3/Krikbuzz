@@ -17,7 +17,9 @@ export type Decide = (input: string, questions: Record<string, YesNoQuestion>) =
 
 const Answer = z.object({
   answers: z.record(z.string(), z.object({ noul: z.number().min(0).max(1) })).default({}),
+  // The reference page says that a refusal comes here. In fact it comes as an error with status 400.
   prompt_feedback: z.object({ block_reason: z.string().optional() }).optional(),
+  error: z.object({ code: z.union([z.string(), z.number()]).optional() }).optional(),
 });
 const CONTENT_REASONS = ["safety", "blocklist", "prohibited_content"];
 
@@ -37,11 +39,12 @@ export function createGemini({ apiKey, model = DECISION_MODEL, baseUrl = GOOGLE 
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // The errors here never quote the answer, which could repeat what a fan wrote.
-    if (!response.ok) throw new Error(`Gemini answered ${String(response.status)}`);
     const body = Answer.safeParse(await response.json().catch(rethrowTimeout));
+    const reason = body.data?.error?.code ?? body.data?.prompt_feedback?.block_reason;
+    if (CONTENT_REASONS.includes(String(reason))) return "refused";
+    if (!response.ok) throw new Error(`Gemini answered ${String(response.status)}`);
     if (!body.success) throw new Error("Gemini sent an answer of another shape");
-    const { answers, prompt_feedback: feedback } = body.data;
-    if (feedback?.block_reason !== undefined && CONTENT_REASONS.includes(feedback.block_reason)) return "refused";
+    const { answers } = body.data;
     return Object.fromEntries(
       Object.keys(questions).map((key) => {
         const answer = answers[key];

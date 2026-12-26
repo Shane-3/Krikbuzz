@@ -68,8 +68,11 @@ describe("the AI check of a chat message", () => {
     expect(gemini.calls).toEqual([]);
   });
 
-  it("blocks a message that Google refuses to read because of its content", async () => {
-    gemini.reply = (_call, res) => res.end(JSON.stringify({ answers: {}, prompt_feedback: { block_reason: "prohibited_content" } }));
+  it.each([
+    ["as its reference page says", 200, { answers: {}, prompt_feedback: { block_reason: "prohibited_content" } }],
+    ["as it really does", 400, { error: { message: "Input blocked", code: "prohibited_content" } }],
+  ])("blocks a message that Google refuses to read because of its content, %s", async (_how, status, body) => {
+    gemini.reply = (_call, res) => res.writeHead(status).end(JSON.stringify(body));
     expect((await say("something terrible")).status).toBe(422);
   });
 });
@@ -77,7 +80,8 @@ describe("the AI check of a chat message", () => {
 describe("when the AI fails (M5.5)", () => {
   const failures: [string, (res: ServerResponse) => void][] = [
     ["answers 500", (res) => res.writeHead(500).end("zebra")],
-    ["is over its limit", (res) => res.writeHead(429).end("zebra")],
+    ["is over its limit", (res) => res.writeHead(429).end(JSON.stringify({ error: { message: "zebra", code: "too_many_requests" } }))],
+    ["does not know the key", (res) => res.writeHead(400).end(JSON.stringify({ error: { message: "zebra", code: 400 } }))],
     ["sends something that is not JSON", (res) => res.end("<html>zebra")],
     ["leaves out an answer", (res) => res.end(JSON.stringify({ answers: { abuse: { noul: 0.01 } } }))],
     ["refuses for a reason it does not give", (res) => res.end(JSON.stringify({ answers: {}, prompt_feedback: { block_reason: "other" } }))],

@@ -16,7 +16,7 @@
     "db:migrate": "tsx --env-file=.env server/src/db/cli.ts",
     "build": "npm run build -w web",
     "test": "vitest run",
-    "test:contract": "node scripts/not-built.mjs test:contract M1",
+    "test:contract": "vitest run tests/contract --reporter=verbose",
     "test:live-ws": "tsx tests/load/live-ws.ts",
     "test:e2e": "node scripts/not-built.mjs test:e2e M7",
     "eval": "tsx tests/evals/run.ts",

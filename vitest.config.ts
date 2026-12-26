@@ -6,7 +6,9 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 export default defineConfig({
   test: {
-    include: ["shared/src/**/*.test.ts", "server/src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}", "tests/integration/**/*.test.ts"],
+    include: ["shared/src/**/*.test.ts", "server/src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}", "tests/integration/**/*.test.ts", "tests/contract/**/*.test.ts"],
+    // For the contract tests. Vitest sets BASE_URL to "/" for its own use, so ours is passed on under another name.
+    env: { CONTRACT_URL: process.env.BASE_URL ?? "" },
     globalSetup: ["tests/integration/global-setup.ts"],
     // Every file shares one PostgreSQL. With one worker for each of 16 cores they mostly waited for each other.
     maxWorkers: 6,

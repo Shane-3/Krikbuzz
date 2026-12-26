@@ -9,6 +9,7 @@ export * from "./engine/innings.js";
 export * from "./engine/story.js";
 export * from "./util/random.js";
 export * from "./engine/result.js";
+export * from "./engine/scorecard.js";
 export * from "./messages/ball.js";
 export * from "./messages/live.js";
 export * from "./messages/match.js";

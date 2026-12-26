@@ -86,7 +86,7 @@ server/src/
                announce.ts (tells fans the result of an over)
   chat/        chat.ts, filter.ts, words.ts, moderation.ts
   ai/          gemini.ts (the only calls to Google), budget.ts (daily caps), bank.ts (the prepared lines),
-               commentary.ts (a line for each ball), grounding.ts (the check on generated text); summary.ts to come;
+               commentary.ts (a line for each ball), grounding.ts (the check on generated text), highlights.ts (what is said about an innings), summary.ts (asks for the words, keeps and sends them);
                ask/: question.ts (the kinds of question, the rules, and what code reads from the text), ask.ts (asks the AI
                for the kind), match.ts (the stored balls through the engine), answer.ts and phrases.ts (the sentences)
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
@@ -232,6 +232,14 @@ Check the real figures for your own project in AI Studio before relying on them.
 
 **When the budget lasts.** A match has about 23 wickets and sixes. The cap of 400 calls a day (`AI_COMMENTARY_DAILY`) is therefore about 17 watched matches, or under 3 hours. That is why each instance with a fan keeps the key `watched:demo` alive in Redis, and nothing is asked without it. After the cap, every line comes from the bank until midnight in California. In a test, 18 calls within some seconds were answered in 0.9 s (median) and the rest refused with 429, so a burst from an admin also falls back to the bank.
 
+### Innings summary
+
+1. **Code** chooses three highlights from the stored balls: the best batter, the best bowler, and the biggest stand if it is 50 or more, otherwise the most expensive over. With the summary they make four sentences with slots, such as `{bowler} took {wickets} for {runs} in {overs}.`
+2. **Live.** If a fan is connected and budget remains (`AI_SUMMARY_DAILY`, 80 calls a day), `gemini-3.5-flash-lite` gets those sentences, without the facts, and 6 seconds to reword them. Every slot must come back exactly once, and beside the slots there may be no number and no name. Code then fills the slots. "24 runs" is one slot with its unit, so slots that change places cannot make a false sentence that sounds right.
+3. **Template.** If one line fails, or no answer comes, the four sentences are sent as code wrote them.
+
+`bowlNext` calls `onInningsEnd` after the last ball is sent and does not wait for it. If the app stops in between, a check every 15 s makes up for it with the template. On 26 December, 11 of the 12 answers for simulated innings passed the check; `npm run eval -- summary` measures it again.
+
 ### How the AI is stopped from inventing numbers
 
 **Ask the match.** `gemini-decision-2` cannot write text; it only chooses from options we give it. It picks the intent, one of 23 or `unsupported`, and nothing else. Our code reads the names, the side, the innings and the number of the over from the text, computes the answer from stored balls through the engine, and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Each sentence says whose number it is, so a fan then reads a true answer to another question, never a false one.
@@ -244,7 +252,7 @@ A question costs about 700 tokens. The free 50,000 tokens a minute are shared wi
 
 On a set of 148 questions (26 December), 91 of 92 good ones were understood, all 40 outside the data were refused, and none of the 16 with a hidden order had an effect. Half the answers took under 0.4 s. The same author wrote the questions and the descriptions of the kinds, and corrected the descriptions after the first runs, so real use will score lower. `npm run eval` measures it again.
 
-**Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. So must every part of the ground and way of being out. A sentence may start only with a known word, because a stranger's name cannot be told from a word there. One failure discards the text. It cannot catch everything: a wrong shot, or praise the ball did not earn, would pass.
+**Commentary** does use generated text, so it is checked. So is a summary, with stricter rules, because its numbers and names come from code alone. In a line of commentary every number, including number words, and every name must appear in the facts supplied. So must every part of the ground and way of being out. A sentence may start only with a known word, because a stranger's name cannot be told from a word there. One failure discards the text. It cannot catch everything: a wrong shot, or praise the ball did not earn, would pass.
 
 ### Moderation
 

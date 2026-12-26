@@ -60,7 +60,7 @@ shared/src/
   index.ts     the only public entry; other packages import from here
   engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike), result.ts,
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
-               innings.ts (innings end), rules.ts (the numbers of a T20 innings), types.ts
+               innings.ts (innings end), story.ts (partnerships, overs, fallen wickets), rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   play/        points.ts (buckets and points)
   messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
@@ -85,13 +85,15 @@ server/src/
                announce.ts (tells fans the result of an over)
   chat/        chat.ts, filter.ts, words.ts, moderation.ts
   ai/          gemini.ts (the only calls to Google), budget.ts (daily caps), bank.ts (the prepared lines),
-               commentary.ts (a line for each ball), grounding.ts (the check on generated text); ask/, summary.ts to come
+               commentary.ts (a line for each ball), grounding.ts (the check on generated text); summary.ts to come;
+               ask/: question.ts (the kinds of question, the rules, and what code reads from the text), ask.ts (asks the AI
+               for the kind), match.ts (the stored balls through the engine), answer.ts and phrases.ts (the sentences)
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
 web/src/       live/ (match.ts builds the match from balls with the shared engine; stream.ts loads, joins and
                reconnects; useMatchStream.ts ties it to React), match/ (the screen), account/ (session.ts keeps
                the token; the sign in sheet), play/ (overs.ts: which over is open and what a pick gave; game.ts:
-               picks and points table; the bands), match/commentary.ts (the lines), chat/ (chat.ts, ChatPanel.tsx), api.ts, store.ts, styles.css (the tokens); ask/ to come. The server serves the built files itself, so page and API share one address
+               picks and points table; the bands), match/commentary.ts (the lines), chat/ (chat.ts, ChatPanel.tsx), ask/ (ask.ts, AskPanel.tsx), TextBox.tsx (the box of both), api.ts, store.ts, styles.css (the tokens). The server serves the built files itself, so page and API share one address
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 
@@ -231,7 +233,15 @@ Check the real figures for your own project in AI Studio before relying on them.
 
 ### How the AI is stopped from inventing numbers
 
-**Ask the match.** `gemini-decision-2` cannot write text; it only chooses from options we give it. In one request it picks the intent (about 16, plus `unsupported`) and the player (22, plus `none`). Then our code computes the answer from stored balls and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Common questions are matched by rules first, which also covers an outage. Low confidence means a refusal that lists what can be asked.
+**Ask the match.** `gemini-decision-2` cannot write text; it only chooses from options we give it. It picks the intent, one of 23 or `unsupported`, and nothing else. Our code reads the names, the side, the innings and the number of the over from the text, computes the answer from stored balls through the engine, and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Each sentence says whose number it is, so a fan then reads a true answer to another question, never a false one.
+
+1. **Rules.** A common question is matched as a whole, after filler words are taken out, so "Who has the most runs in the powerplay?" is not mistaken for "Who has the most runs?". This costs nothing and works without Google. The three questions the page offers are all of this kind.
+2. **AI.** Any other question goes to `gemini-decision-2` with 1.5 s to answer. A confidence below 0.5 is a refusal that lists what can be asked.
+3. **No AI.** After an error, or after 3,000 questions in a day (`AI_ASK_DAILY`), the fan reads that only short questions work at the moment, with two examples.
+
+A question costs about 700 tokens. The free 50,000 tokens a minute are shared with moderation, so they allow about 70 questions a minute if nobody chats. A name with one or two wrong letters is matched by code, only if exactly one player is that near.
+
+On a set of 148 questions (26 December), 91 of 92 good ones were understood, all 40 outside the data were refused, and none of the 16 with a hidden order had an effect. Half the answers took under 0.4 s. The same author wrote the questions and the descriptions of the kinds, and corrected the descriptions after the first runs, so real use will score lower. `npm run eval` measures it again.
 
 **Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. So must every part of the ground and way of being out. A sentence may start only with a known word, because a stranger's name cannot be told from a word there. One failure discards the text. It cannot catch everything: a wrong shot, or praise the ball did not earn, would pass.
 

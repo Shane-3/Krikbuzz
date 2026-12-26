@@ -23,6 +23,10 @@ docker compose exec postgres psql -U krikbuzz -d krikbuzz -c "UPDATE users SET r
 - **Wickets and sixes may get a line that Gemini writes for that ball**, while someone is watching and up to 400 a day. The page marks these lines "AI". A line with a name or number that is not in its ball is thrown away, and the ball gets a prepared line instead.
 - The database keeps the source of every line: `live`, `bank` or `template`.
 
+## Asking about the match
+
+Signed in, ask in your own words: "Who has the most runs?", "How is Vettath doing?", "over 5 mein kitne run bane". Code works out every number from the stored balls and writes the sentence. An AI only sorts a question into one of 23 kinds, so it cannot invent a number. Anything else is refused, with a list of what can be asked. It does not know the powerplay, strike rates, dot balls or one batter against one bowler.
+
 ## Setup
 
 Needs Node 26 and Docker.
@@ -33,6 +37,7 @@ cp .env.example .env      # local values only; they work with docker-compose.yml
 npm run db:up             # PostgreSQL on port 5433 and Redis on 6379, this machine only
 npm run db:migrate
 npm run check             # types, lint, unit and integration tests
+npm run eval              # measures the AI parts with real calls; needs GEMINI_API_KEY and about 3 minutes
 npm run dev               # the page on http://localhost:5173, the API on 3000 and the live match, all watching
 ```
 
@@ -87,3 +92,4 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-26 | Web M7, part 3: chat on screen (M5.6, M7.2) | Wrote failing tests, then the chat panel with the ball each message was sent after, the countdown after too many messages, and loading what was missed during a break; sent HTML, abuse and too many messages through a real browser | Approved the plan and the order |
 | 2026-12-26 | Server M1.3: an admin bowls on demand (section 1) | Wrote failing tests, then `POST /api/matches/:id/simulate`; found that the leader lost a whole tick when someone else bowled between two of its own, a gap of up to 5 s: proved it with a test, then let the leader and an admin share one function that reads the match again and bowls at once | Approved the outcomes that can be asked for, 6 balls a call and 30 a minute |
 | 2026-12-26 | Commentary (M6.1 to M6.3, part of M6.7) | Wrote failing tests, then the 221 prepared lines, the check on names and numbers, the live lines from Gemini and their place under each ball; a planted bug showed that the test for M6.2 measured the average pace, which hides a stall, so it now measures the longest gap; added a Redis key so that Gemini is asked only while a fan is watching | Approved prepared lines for most balls and Gemini for wickets and sixes only, a cap of 400 a day and public test logins; the review of the prepared lines is still to do |
+| 2026-12-26 | Ask the match (M6.4 to M6.7) | Wrote failing tests, then partnerships, overs and fallen wickets in the engine, the rules for common questions, a sentence for each of 23 kinds of question, the choice by Gemini and the panel; found that its own measuring script counted failed calls as refusals, and corrected it; planted 10 bugs: nine were caught, and the last showed that no test would notice balls of an earlier match, so that was added | Approved that the AI only chooses the kind of question and that code reads the names and computes every number |

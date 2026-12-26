@@ -74,6 +74,9 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | `since` is not a whole number | REST answers 400. WebSocket closes with 4400 |
 | What is in a commentary message? | `matchId`, `ballSeq`, `text` and `source`: `live` (an AI wrote it for this ball), `bank` (a line written before) or `template` (the bare facts) |
 | Where are the lines of earlier balls? | `GET /api/matches/:id/commentary`, open to everyone, gives `{commentary:[...]}`: the lines of the round in play, in the order of their balls. 404 for an unknown match |
+| What is in the answer to a question? | `answer`, one or more sentences, and `from`, the balls it was worked out from, such as "the first innings, up to 12.3 overs". `from` is `null` if the question was refused |
+| What status does a refused question get? | 200, with an `answer` that says what can be asked: the request was good, and sending it again would change nothing. 404 for an unknown match |
+| How many questions can a fan ask? | 10 a minute, then 429 with `Retry-After`. A question has 1 to 200 characters |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |

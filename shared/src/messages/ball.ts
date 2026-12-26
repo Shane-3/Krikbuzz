@@ -85,3 +85,9 @@ export function ballMessage(ball: PlacedBall, after: InningsState): BallMessage 
     ts: ball.ts,
   };
 }
+
+/** The delivery a message was made from, so a client can run it through the same engine as the server. */
+export function deliveryOf(ball: BallMessage): Delivery {
+  const { batter, nonStriker, bowler, runs, extraType, byeType, wicket } = ball;
+  return { batter, nonStriker, bowler, runs: { bat: runs.bat, extras: runs.extras }, extraType, byeType, wicket };
+}

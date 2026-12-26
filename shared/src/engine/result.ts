@@ -17,3 +17,20 @@ export function matchResult(first: InningsState, second: InningsState): MatchRes
   if (second.runs === first.runs) return { kind: "tied" };
   return { kind: "won_by_runs", winner: 1, margin: first.runs - second.runs };
 }
+
+export function describeResult(result: MatchResult, battedFirst: string, chased: string): string {
+  const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+  switch (result.kind) {
+    case "tied":
+      return "Match tied";
+    case "won_by_runs":
+      return `${battedFirst} won by ${plural(result.margin, "run")}`;
+    case "won_by_wickets":
+      return `${chased} won by ${plural(result.margin, "wicket")}`;
+  }
+}
+
+/** The home side bats first in odd rounds, so the sides take turns. */
+export function battingSide(round: number, innings: 1 | 2): "home" | "away" {
+  return (round % 2 === 1) === (innings === 1) ? "home" : "away";
+}

@@ -1,4 +1,4 @@
-import { matchResult, type MatchResult } from "@krikbuzz/shared";
+import { battingSide, describeResult, matchResult } from "@krikbuzz/shared";
 import type pg from "pg";
 import { BALL_ROW_COLUMNS, deliveryFromRow, lastSeq, type BallRow } from "./bowl.js";
 import { applyToMatch, newMatch, type MatchState } from "./simulator.js";
@@ -6,7 +6,7 @@ import { FALCONS, MARINERS, type Team } from "./teams.js";
 
 /** The side batting first, then the side chasing. They take turns, round by round. */
 export function teamsForRound(round: number): readonly [Team, Team] {
-  return round % 2 === 1 ? [MARINERS, FALCONS] : [FALCONS, MARINERS];
+  return battingSide(round, 1) === "home" ? [MARINERS, FALCONS] : [FALCONS, MARINERS];
 }
 
 export interface LoadedMatch {
@@ -71,18 +71,6 @@ export async function finishRound(pool: pg.Pool, matchId: string, round: number,
     throw error;
   } finally {
     client.release();
-  }
-}
-
-function describeResult(result: MatchResult, battedFirst: string, chased: string): string {
-  const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
-  switch (result.kind) {
-    case "tied":
-      return "Match tied";
-    case "won_by_runs":
-      return `${battedFirst} won by ${plural(result.margin, "run")}`;
-    case "won_by_wickets":
-      return `${chased} won by ${plural(result.margin, "wicket")}`;
   }
 }
 

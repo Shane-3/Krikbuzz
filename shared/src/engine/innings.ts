@@ -14,6 +14,12 @@ export function inningsEnd(state: InningsState): InningsEnd | null {
   return null;
 }
 
+/** What a chase still needs: runs, and the legal balls left for them. Null in the first innings. */
+export function toWin(state: InningsState): { runs: number; balls: number } | null {
+  if (state.target === null) return null;
+  return { runs: Math.max(0, state.target - state.runs), balls: MAX_LEGAL_BALLS - state.legalBalls };
+}
+
 export function assertInningsOpen(state: InningsState): void {
   const end = inningsEnd(state);
   if (end !== null) throw new Error(`the innings has ended (${end})`);

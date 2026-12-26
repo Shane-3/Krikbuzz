@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inningsEnd } from "./innings.js";
+import { inningsEnd, toWin } from "./innings.js";
 import { applyBall, emptyInnings } from "./score.js";
 import { delivery, dot, dotOver } from "./test-fixtures.js";
 import type { InningsState } from "./types.js";
@@ -71,5 +71,17 @@ describe("no ball is accepted after the innings ends", () => {
   it("after the target is reached", () => {
     const s = applyBall(emptyInnings(4), delivery({ runs: { bat: 4, extras: 0 } }));
     expect(() => dot(s, "Kolhe")).toThrow(/innings has ended/);
+  });
+});
+
+describe("what a chase still needs", () => {
+  it("is the runs to the target and the legal balls left", () => {
+    const s = applyBall(applyBall(emptyInnings(10), delivery({ runs: { bat: 4, extras: 0 } })), delivery({ runs: { bat: 0, extras: 1 }, extraType: "wide" }));
+    expect(toWin(s)).toEqual({ runs: 5, balls: 119 });
+  });
+
+  it("is nothing once the target is passed, and does not exist in the first innings", () => {
+    expect(toWin(applyBall(emptyInnings(5), delivery({ runs: { bat: 6, extras: 0 } })))).toEqual({ runs: 0, balls: 119 });
+    expect(toWin(emptyInnings())).toBeNull();
   });
 });

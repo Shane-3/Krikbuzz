@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchResult } from "./result.js";
+import { battingSide, describeResult, matchResult } from "./result.js";
 import { applyBall, emptyInnings } from "./score.js";
 import { delivery, dot, dotOver } from "./test-fixtures.js";
 import type { InningsState } from "./types.js";
@@ -52,5 +52,22 @@ describe("the result of a match", () => {
     const first = firstInnings(10);
     const second = dotOver(emptyInnings(11), "Kolhe");
     expect(() => matchResult(first, second)).toThrow();
+  });
+});
+
+describe("a result in words", () => {
+  it.each([
+    [{ kind: "won_by_runs", winner: 1, margin: 6 }, "Mariners won by 6 runs"],
+    [{ kind: "won_by_runs", winner: 1, margin: 1 }, "Mariners won by 1 run"],
+    [{ kind: "won_by_wickets", winner: 2, margin: 1 }, "Falcons won by 1 wicket"],
+    [{ kind: "tied" }, "Match tied"],
+  ] as const)("%o", (result, words) => {
+    expect(describeResult(result, "Mariners", "Falcons")).toBe(words);
+  });
+});
+
+describe("the side that bats", () => {
+  it("is the home side first in round 1, and the sides take turns round by round", () => {
+    expect([battingSide(1, 1), battingSide(1, 2), battingSide(2, 1), battingSide(2, 2)]).toEqual(["home", "away", "away", "home"]);
   });
 });

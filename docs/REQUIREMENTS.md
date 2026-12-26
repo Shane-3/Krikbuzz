@@ -60,6 +60,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | `demo` loops, but predictions are "one per over" | Each loop is a `round`. Uniqueness includes the round |
 | Who is on the leaderboard? | The first 100 fans with at least one scored prediction, 0 points included. Admins are left out, because they can bowl |
 | What does `prediction_result` carry? | What the over gave, for everyone: `round`, `innings`, `over`, `runs`, `bucket`. Each browser compares it with its own picks, so the WebSocket needs no login |
+| What is in the match snapshot? | `{match, lastResult, balls}`: every ball of the round in play and no score, because the page runs the balls through the shared engine |
 | Which picks does `predictions/me` give? | Those of the round in play |
 | What is in a chat message? | `id`, `matchId`, `userId`, `name`, `text`, `ts`, the same on REST and WebSocket. New lines become spaces |
 | Who can read chat? | Everyone. `GET .../chat` gives `{messages:[...]}`, the last 50, oldest first |

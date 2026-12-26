@@ -1,4 +1,4 @@
-import type { BallMessage } from "@krikbuzz/shared";
+import type { BallMessage, MatchSnapshot } from "@krikbuzz/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
 import { startTestApp, type TestApp } from "./helpers/app.js";
@@ -86,5 +86,37 @@ describe("GET /api/matches/:id/balls", () => {
     const { status, body } = await balls("?since=0", "no-such-match");
     expect(status).toBe(404);
     expect(body.error?.code).toBe("not_found");
+  });
+});
+
+describe("GET /api/matches/:id", () => {
+  async function snapshot(id = "demo"): Promise<{ status: number; body: MatchSnapshot }> {
+    const response = await fetch(`${api.url}/api/matches/${id}`);
+    return { status: response.status, body: (await response.json()) as MatchSnapshot };
+  }
+
+  it("gives the match, how the last round ended, and every ball of the round in play", async () => {
+    const { status, body } = await snapshot();
+    expect(status).toBe(200);
+    expect(body.match).toEqual({ id: "demo", home: "Mariners", away: "Falcons", status: "live", round: 2, lastSeq: 300 });
+    expect(body.lastResult).toMatch(/^((Mariners|Falcons) won by \d+ (run|wicket)s?|Match tied)$/);
+    expect(body.balls).toEqual(bowled.filter((ball) => ball.round === 2));
+  });
+
+  it("gives no balls and no last result before the first ball", async () => {
+    const empty = await createTestDb();
+    await migrate(empty.pool, MIGRATIONS_DIR);
+    const app = await startTestApp(empty.pool);
+    try {
+      const body = (await (await fetch(`${app.url}/api/matches/demo`)).json()) as MatchSnapshot;
+      expect(body).toMatchObject({ match: { round: 1, lastSeq: 0 }, lastResult: null, balls: [] });
+    } finally {
+      await app.close();
+      await empty.close();
+    }
+  });
+
+  it("answers 404 for a match that does not exist", async () => {
+    expect((await snapshot("no-such-match")).status).toBe(404);
   });
 });

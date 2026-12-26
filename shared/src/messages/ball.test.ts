@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyBall, emptyInnings } from "../engine/score.js";
 import { delivery } from "../engine/test-fixtures.js";
 import type { InningsState } from "../engine/types.js";
-import { ballMessage, type PlacedBall } from "./ball.js";
+import { ballMessage, deliveryOf, type PlacedBall } from "./ball.js";
 
 function placed(overrides: Partial<PlacedBall> = {}): PlacedBall {
   return {
@@ -70,5 +70,17 @@ describe("ballMessage", () => {
     const wide = delivery({ runs: { bat: 0, extras: 1 }, extraType: "wide" });
     const state = applyBall(emptyInnings(), wide);
     expect(ballMessage(placed({ d: wide }), state).score).toEqual({ runs: 1, wickets: 0, overs: "0.0", runRate: 0, target: null });
+  });
+});
+
+describe("deliveryOf", () => {
+  it("gives back the delivery a message was made from, so a client can run it through the engine", () => {
+    for (const d of [
+      placed().d,
+      delivery({ runs: { bat: 0, extras: 3 }, extraType: "no_ball", byeType: "leg_bye" }),
+      delivery({ wicket: { kind: "caught", playerOut: "striker", fielder: "F" } }),
+    ]) {
+      expect(deliveryOf(ballMessage(placed({ d }), after(0, 0, 1, null)))).toEqual(d);
+    }
   });
 });

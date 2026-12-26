@@ -1,3 +1,4 @@
+import type { MatchInfo, MatchSnapshot } from "@krikbuzz/shared";
 import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
@@ -24,17 +25,14 @@ export function matchesRouter(pool: pg.Pool): Router {
 
   router.get("/", async (_req, res) => {
     const result = await pool.query<MatchRow>("SELECT id, home, away, status, round, last_seq FROM matches ORDER BY id");
-    res.json({
-      matches: result.rows.map((row) => ({
-        id: row.id,
-        home: row.home,
-        away: row.away,
-        status: row.status,
-        round: row.round,
-        // bigint arrives as a string; see storeBall for why a number is safe.
-        lastSeq: Number(row.last_seq),
-      })),
-    });
+    res.json({ matches: result.rows.map(toInfo) });
+  });
+
+  router.get("/:id", async (req, res) => {
+    const params = MatchParams.safeParse(req.params);
+    const snapshot = params.success ? await readSnapshot(pool, params.data.id) : null;
+    if (snapshot === null) throw new HttpError(404, "not_found", "There is no match with this id.");
+    res.json(snapshot);
   });
 
   router.get("/:id/balls", async (req, res) => {
@@ -56,4 +54,26 @@ export function matchesRouter(pool: pg.Pool): Router {
   });
 
   return router;
+}
+
+/** Null if there is no such match. */
+async function readSnapshot(pool: pg.Pool, matchId: string): Promise<MatchSnapshot | null> {
+  // One statement, so the round and its first ball belong together even if the round ends meanwhile.
+  const result = await pool.query<MatchRow & { last_result: string | null; first_seq: string | null }>(
+    `SELECT m.id, m.home, m.away, m.status, m.round, m.last_seq,
+            (SELECT result FROM rounds r WHERE r.match_id = m.id AND r.round = m.round - 1) AS last_result,
+            (SELECT min(seq) FROM balls b WHERE b.match_id = m.id AND b.round = m.round) AS first_seq
+     FROM matches m WHERE m.id = $1`,
+    [matchId],
+  );
+  const row = result.rows[0];
+  if (row === undefined) return null;
+  // Balls bowled since that statement are simply included: they carry on from the others.
+  const feed = row.first_seq === null ? null : await ballsSince(pool, matchId, Number(row.first_seq) - 1);
+  return { match: toInfo(row), lastResult: row.last_result, balls: feed?.balls ?? [] };
+}
+
+function toInfo(row: MatchRow): MatchInfo {
+  // bigint arrives as a string; see storeBall for why a number is safe.
+  return { id: row.id, home: row.home, away: row.away, status: row.status, round: row.round, lastSeq: Number(row.last_seq) };
 }

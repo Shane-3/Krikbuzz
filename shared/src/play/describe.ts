@@ -38,19 +38,24 @@ export function surname(name: string): string {
   return name.replace(/^.* /, "");
 }
 
-export function describeWicket({ kind, playerOut, fielder }: Wicket, bowler: string): string {
-  const [out, by, field] = [surname(playerOut), surname(bowler), fielder === null ? null : surname(fielder)];
+export function describeWicket(wicket: Wicket, bowler: string): string {
+  return `${surname(wicket.playerOut)} ${howOut(wicket, bowler)}`;
+}
+
+/** Such as "caught by Jathar off Lele". `bowler` can be null only for a run out, which is not the bowler's wicket. */
+export function howOut({ kind, fielder }: Pick<Wicket, "kind" | "fielder">, bowler: string | null): string {
+  const [by, field] = [surname(bowler ?? ""), fielder === null ? null : surname(fielder)];
   switch (kind) {
     case "bowled":
-      return `${out} bowled by ${by}`;
+      return `bowled by ${by}`;
     case "lbw":
-      return `${out} lbw to ${by}`;
+      return `lbw to ${by}`;
     case "caught":
-      return fielder === bowler ? `${out} caught and bowled by ${by}` : `${out} caught by ${field ?? "a fielder"} off ${by}`;
+      return fielder === bowler ? `caught and bowled by ${by}` : `caught by ${field ?? "a fielder"} off ${by}`;
     case "stumped":
-      return `${out} stumped by ${field ?? "the keeper"} off ${by}`;
+      return `stumped by ${field ?? "the keeper"} off ${by}`;
     case "run_out":
-      return `${out} run out${field === null ? "" : ` by ${field}`}`;
+      return `run out${field === null ? "" : ` by ${field}`}`;
   }
 }
 

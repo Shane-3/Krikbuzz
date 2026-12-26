@@ -12,10 +12,12 @@ import { PointsTable } from "../play/PointsTable.js";
 import { announcement } from "./announce.js";
 import { BallFeed } from "./BallFeed.js";
 import type { Lines } from "./commentary.js";
+import type { LastMatchState } from "./last-match.js";
 import { OverStrip } from "./OverStrip.js";
 import { OverWall } from "./OverWall.js";
 import { Players } from "./Players.js";
 import { Score } from "./Score.js";
+import { ScorecardPanel } from "./ScorecardPanel.js";
 import { StickyScore } from "./StickyScore.js";
 import { Tabs } from "./Tabs.js";
 import { useWide } from "./useWide.js";
@@ -26,6 +28,7 @@ export interface FanActions {
   pick: (pick: PickRequest) => void;
   reload: () => void;
   reloadChat: () => void;
+  reloadLast: () => void;
   send: (text: string) => Promise<boolean>;
   writeQuestion: (text: string) => void;
   ask: (question: string) => void;
@@ -38,10 +41,11 @@ interface MatchScreenProps {
   chat: ChatState;
   lines: Lines;
   ask: AskState;
+  last: LastMatchState;
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, chat, lines, ask, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, lines, ask, last, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
@@ -89,6 +93,7 @@ export function MatchScreen({ state, user, game, chat, lines, ask, actions }: Ma
               label="Match"
               tabs={[
                 { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} lines={lines} /> },
+                { name: "Scorecard", panel: <ScorecardPanel match={match} last={last} onReload={actions.reloadLast} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
                 { name: "Ask", panel: <AskPanel ask={ask} match={match} onText={actions.writeQuestion} onAsk={actions.ask} /> },

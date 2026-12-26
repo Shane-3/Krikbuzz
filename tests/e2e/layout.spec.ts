@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { openMatch, signUp, TABS, test } from "./site.js";
+import { openMatch, openTab, signUp, TABS, test } from "./site.js";
 
 const LONG = "W".repeat(40);
 
@@ -19,7 +19,7 @@ function sticksOut(page: Page): Promise<string[]> {
 /** Everything a finger can press that is lower than 44 px (DESIGN.md, Accessibility). */
 function tooLow(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll("button, input, a[href]")]
+    [...document.querySelectorAll("button, input, summary, a[href]")]
       .filter((element) => element.checkVisibility() && element.getBoundingClientRect().height < 44)
       .map((element) => `${element.textContent || element.getAttribute("name") || element.tagName}: ${String(element.getBoundingClientRect().height)}`),
   );
@@ -31,10 +31,9 @@ for (const width of [320, 390, 768, 1440]) {
 
     async function everyTab(page: Page): Promise<void> {
       for (const name of TABS) {
-        const tab = page.getByRole("tab", { name });
         // From 1024 px the points table stands on the page.
         if (name === "Points" && width >= 1024) continue;
-        await tab.click();
+        await openTab(page, name);
         expect(await sticksOut(page), name).toEqual([]);
         expect(await tooLow(page), name).toEqual([]);
       }

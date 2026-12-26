@@ -1,10 +1,11 @@
-import type { BallMessage, Bucket, ChatMessage, LeaderboardEntry, Prediction } from "@krikbuzz/shared";
+import { deliveryOf, scorecardOf, type BallMessage, type Bucket, type ChatMessage, type LeaderboardEntry, type Prediction } from "@krikbuzz/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
 import type { AskState } from "../ask/ask.js";
 import type { ChatState } from "../chat/chat.js";
 import type { Commentary } from "./commentary.js";
+import type { LastMatchState } from "./last-match.js";
 import type { StreamState } from "../live/stream.js";
 import { bowler, snapshotOf, type What } from "../live/test-balls.js";
 import type { GameState } from "../play/game.js";
@@ -16,7 +17,7 @@ const matchOf = (balls: BallMessage[]) => fromSnapshot(snapshotOf(balls));
 const played = (...what: What[]) => matchOf(what.map(bowler()));
 
 const nothing = () => undefined;
-const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, send: () => Promise.resolve(true), writeQuestion: nothing, ask: nothing };
+const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, reloadLast: nothing, send: () => Promise.resolve(true), writeQuestion: nothing, ask: nothing };
 const meera = { id: "u1", name: "Meera" };
 
 interface Shown {
@@ -25,9 +26,10 @@ interface Shown {
   chat?: Partial<ChatState>;
   lines?: ReturnType<Commentary["get"]>;
   ask?: Partial<AskState>;
+  last?: Partial<LastMatchState>;
 }
 
-function draw(state: Partial<StreamState>, { user, game, chat, lines, ask }: Shown = {}): string {
+function draw(state: Partial<StreamState>, { user, game, chat, lines, ask, last }: Shown = {}): string {
   return renderToStaticMarkup(
     <MatchScreen
       state={{ status: "live", match: null, caughtUp: 0, ...state }}
@@ -36,6 +38,7 @@ function draw(state: Partial<StreamState>, { user, game, chat, lines, ask }: Sho
       chat={{ messages: [], status: "ready", sending: false, problem: null, waitS: 0, ...chat }}
       lines={lines ?? new Map()}
       ask={{ answers: [], draft: "", asking: null, problem: null, waitS: 0, ...ask }}
+      last={{ card: null, status: "ready", ...last }}
       actions={actions}
     />,
   );
@@ -81,6 +84,37 @@ describe("what the match screen says", () => {
 
   it("lists the latest ball first, numbered as a scorer does", () => {
     expect(read({ match: played(1, "wd", 0, 0, 0, 0, 0) })).toMatch(/0\.6 .*0\.5 .*0\.2 .*0\.2 .*0\.1 /);
+  });
+});
+
+describe("the scorecard", () => {
+  const panel = (state: Partial<StreamState>, shown?: Shown) => /id="[^"]*-Scorecard-panel".*?(?=<div role="tabpanel"|$)/.exec(draw(state, shown))?.[0].replace(/^[^>]*>|<[^>]+>/g, " ").replace(/\s+/g, " ") ?? "";
+
+  it("has every batter with how they were out, the extras, the wickets as they fell and the bowlers", () => {
+    const text = panel({ match: played(4, "wd", "W", 6) });
+    for (const part of ["Mariners 11/1", "0.3 overs", "A bowled by V 4 2 1 0", "B not out 0 0 0 0", "C not out 6 1 0 1", "Extras 1 1 wide", "5/1 A, 0.2 overs", "V 0.3 11 1 22.0"]) expect(text).toContain(part);
+  });
+
+  it("shows the chase first and the first innings below it", () => {
+    const bowl = bowler();
+    const balls = [bowl(4), ...Array.from({ length: 10 }, () => bowl("W")), bowl(1)];
+    expect(panel({ match: matchOf(balls) })).toMatch(/Falcons 1\/0.*Mariners 4\/10/);
+  });
+
+  it("has the last match behind its result", () => {
+    const bowl = bowler();
+    const balls = [bowl(4), ...Array.from({ length: 10 }, () => bowl("W")), bowl(6)];
+    const card = scorecardOf(1, { home: "Mariners", away: "Falcons" }, balls.map((ball) => ({ innings: ball.innings, d: deliveryOf(ball) })));
+    expect(panel({ match: played(0) }, { last: { card } })).toMatch(/Last match: Falcons won by 10 wickets.*Falcons 6\/0.*Mariners 4\/10/);
+  });
+
+  it.each([
+    ["while the match loads", { status: "loading" } as const, {}, "Loading the scorecard."],
+    ["before the first ball", { match: matchOf([]) }, {}, "The first ball is on its way."],
+    ["while the last match loads", { match: played(1) }, { last: { status: "loading" } } as const, "Loading the last match."],
+    ["if the last match did not load", { match: played(1) }, { last: { status: "failed" } } as const, "The last match did not load. Try again"],
+  ])("%s: it says so", (_, state, shown, says) => {
+    expect(panel(state, shown)).toContain(says);
   });
 });
 

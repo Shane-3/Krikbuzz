@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { DESKTOP, openMatch, PHONE, signUp, TABS, test } from "./site.js";
+import { DESKTOP, openMatch, openTab, PHONE, signUp, TABS, test } from "./site.js";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -12,7 +12,7 @@ async function check(page: Page, where: string): Promise<void> {
 async function eachTab(page: Page, wide: boolean, visit: (name: string) => Promise<void>): Promise<void> {
   for (const name of TABS) {
     if (name === "Points" && wide) continue;
-    await page.getByRole("tab", { name }).click();
+    await openTab(page, name);
     await visit(name);
   }
 }

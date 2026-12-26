@@ -12,7 +12,7 @@ import { bowlBalls } from "../integration/helpers/bowl-balls.js";
 import { createTestDb } from "../integration/helpers/test-db.js";
 
 const WEB_DIR = fileURLToPath(new URL("../../web/dist", import.meta.url));
-/** Into the second innings, so the wall, the feed and the target are as full as on a real evening. */
+/** Into the second innings of the second match, so the wall, the feed and the target are as full as on a real evening. */
 const BALLS = 175;
 
 export interface Site {
@@ -44,15 +44,15 @@ export const test = base.extend<{ site: Site }>({
       app.hub.publish(ball);
     };
     const { onBall } = createCommentator({ pool: db.pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError });
+    const bowl: Site["bowl"] = async (...outcomes) => {
+      for (const outcome of outcomes) {
+        await bowlNext({ pool: db.pool, matchId: "demo", publish, onBall, onOverEnd: (ball) => announceOver(db.pool, ball, tell), onRoundEnd: tell, onError }, null, Math.random, outcome);
+      }
+    };
+    // A short match first, all wickets, so that there is a last one.
+    await bowl(...Array<"wicket">(20).fill("wicket"));
     for (const ball of await bowlBalls(db.pool, BALLS)) await onBall(ball);
-    await use({
-      url: app.url,
-      async bowl(...outcomes) {
-        for (const outcome of outcomes) {
-          await bowlNext({ pool: db.pool, matchId: "demo", publish, onBall, onOverEnd: (ball) => announceOver(db.pool, ball, tell), onError }, null, Math.random, outcome);
-        }
-      },
-    });
+    await use({ url: app.url, bowl });
     await app.close();
     await db.close();
     if (errors.length > 0) throw new Error("the match had errors", { cause: errors });
@@ -74,7 +74,7 @@ export const test = base.extend<{ site: Site }>({
 
 export const PHONE = { width: 390, height: 844 };
 export const DESKTOP = { width: 1440, height: 900 };
-export const TABS = ["Balls", "Chat", "Points", "Ask"];
+export const TABS = ["Balls", "Scorecard", "Chat", "Points", "Ask"];
 
 export async function openMatch(page: Page): Promise<void> {
   await page.goto("/");
@@ -95,4 +95,13 @@ export async function fillAccount(page: Page, name: string): Promise<void> {
   await page.getByLabel("Name in chat").fill(name);
   await page.getByLabel("Email").fill(`${crypto.randomUUID()}@example.com`);
   await page.getByLabel("Password, at least").fill("only-for-this-test");
+}
+
+/** Opens a tab. In the scorecard it opens the last match too, or nothing would check it. */
+export async function openTab(page: Page, name: string): Promise<void> {
+  await page.getByRole("tab", { name }).click();
+  if (name !== "Scorecard") return;
+  const last = page.locator("details");
+  await last.waitFor();
+  if ((await last.getAttribute("open")) === null) await last.locator("summary").click();
 }

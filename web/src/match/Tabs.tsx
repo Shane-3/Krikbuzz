@@ -23,7 +23,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
 
   return (
     <>
-      <div role="tablist" aria-label={label} className="flex gap-6 border-b border-rule" onKeyDown={move}>
+      <div role="tablist" aria-label={label} className="flex gap-4 border-b border-rule min-[360px]:gap-6" onKeyDown={move}>
         {tabs.map(({ name }) => (
           <button
             key={name}

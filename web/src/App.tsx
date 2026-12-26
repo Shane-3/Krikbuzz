@@ -8,6 +8,7 @@ import { createAsk } from "./ask/ask.js";
 import { createChat } from "./chat/chat.js";
 import { useMatchStream } from "./live/useMatchStream.js";
 import { createCommentary } from "./match/commentary.js";
+import { createLastMatch } from "./match/last-match.js";
 import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
 import { createGame, type PickRequest } from "./play/game.js";
 import { useStore } from "./store.js";
@@ -32,6 +33,7 @@ const game = createGame(MATCH_ID, session.call);
 const chat = createChat(MATCH_ID, session.call);
 const ask = createAsk(MATCH_ID, session.call);
 const commentary = createCommentary(MATCH_ID, callApi);
+const lastMatch = createLastMatch(MATCH_ID, callApi);
 
 function receive(event: MatchEvent): void {
   if (event.type === "leaderboard") game.receive(event);
@@ -51,6 +53,7 @@ export function App() {
   const [sheet, setSheet] = useState<Waiting | null>(null);
   const live = state.status === "live";
   const userId = signedIn?.user.id;
+  const round = state.match?.round;
 
   // On the first load and after every break: unlike a ball, a lost message is not sent again.
   useEffect(() => {
@@ -59,6 +62,10 @@ export function App() {
     void chat.load();
     void commentary.load();
   }, [live]);
+  // The first ball of a new match says that the one before it is now the last. Not round_end, because a lost ball is sent again and a lost message is not.
+  useEffect(() => {
+    if (live && round !== undefined) void lastMatch.load();
+  }, [live, round]);
   useEffect(() => {
     if (live && userId !== undefined) void game.loadPicks();
   }, [live, userId]);
@@ -97,13 +104,14 @@ export function App() {
     pick: (pick) => void place(pick),
     reload: () => void game.loadTable(),
     reloadChat: () => void chat.load(),
+    reloadLast: () => void lastMatch.load(),
     send,
     writeQuestion: ask.write,
     ask: (question) => void askMatch(question),
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} last={useStore(lastMatch)} actions={actions} />
       {sheet !== null && (
         <SignIn
           start={sheet.pick === undefined && sheet.question === undefined ? "login" : "signup"}

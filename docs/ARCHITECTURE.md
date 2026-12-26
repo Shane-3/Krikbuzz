@@ -94,7 +94,7 @@ server/src/
 web/src/       live/ (match.ts builds the match from balls with the shared engine; stream.ts loads, joins and
                reconnects; useMatchStream.ts ties it to React), match/ (the screen), account/ (session.ts keeps
                the token; the sign in sheet), play/ (overs.ts: which over is open and what a pick gave; game.ts:
-               picks and points table; the bands), match/commentary.ts (the lines), chat/ (chat.ts, ChatPanel.tsx), ask/ (ask.ts, AskPanel.tsx), TextBox.tsx (the box of both), api.ts, store.ts, styles.css (the tokens). The server serves the built files itself, so page and API share one address
+               picks and points table; the bands), match/commentary.ts (the lines), match/last-match.ts (its scorecard; that of this match is made from the balls on the page), chat/ (chat.ts, ChatPanel.tsx), ask/ (ask.ts, AskPanel.tsx), TextBox.tsx (the box of both), api.ts, store.ts, styles.css (the tokens). The server serves the built files itself, so page and API share one address
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 

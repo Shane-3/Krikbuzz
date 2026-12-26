@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { DESKTOP, fillAccount, openMatch, PHONE, test } from "./site.js";
+import { DESKTOP, fillAccount, openMatch, openTab, PHONE, TABS, test } from "./site.js";
 
 /** What has the focus: its name, and what is wrong with how it looks. Null if nothing has it, or if it has been there before. */
 function focused(page: Page): Promise<{ name: string; faults: string[] } | null> {
@@ -58,9 +58,9 @@ for (const [device, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP
 
     test("Tab reaches everything, both ways, and the focus is always seen @live", async ({ page }) => {
       await openMatch(page);
-      const names = viewport === DESKTOP ? ["Balls", "Chat", "Ask"] : ["Balls", "Chat", "Points", "Ask"];
+      const names = TABS.filter((name) => name !== "Points" || viewport === PHONE);
       for (const name of names) {
-        await page.getByRole("tab", { name }).click();
+        await openTab(page, name);
         // Tab goes on from the last click, so first back past the top of the page.
         await page.getByRole("button", { name: "Sign in" }).focus();
         await page.keyboard.press("Shift+Tab");
@@ -70,7 +70,7 @@ for (const [device, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP
         expect(up.map((step) => step.name).reverse(), name).toEqual(down.map((step) => step.name));
         // One stop for the bands and one for the tabs, whose others are reached with the arrow keys.
         const buttons = await page.evaluate(
-          () => [...document.querySelectorAll("button, input, a[href]")].filter((element) => element.checkVisibility() && !["radio", "tab"].includes(element.getAttribute("role") ?? "")).length,
+          () => [...document.querySelectorAll("button, input, summary, a[href]")].filter((element) => element.checkVisibility() && !["radio", "tab"].includes(element.getAttribute("role") ?? "")).length,
         );
         expect(down, name).toHaveLength(buttons + 2);
       }
@@ -102,6 +102,7 @@ for (const [device, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP
 
       await tabTo(page, page.getByRole("tab", { name: "Balls" }));
       await keyboard.press("ArrowRight");
+      await keyboard.press("ArrowRight");
       await expect(page.getByRole("tab", { name: "Chat" })).toBeFocused();
       await tabTo(page, page.getByLabel("Your message"));
       await keyboard.type("Come on Mariners");
@@ -110,8 +111,7 @@ for (const [device, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP
       await expect(page.getByLabel("Your message")).toBeFocused();
 
       await keyboard.press("Shift+Tab");
-      await keyboard.press("ArrowLeft");
-      await keyboard.press("ArrowLeft");
+      for (let i = 0; i < 3; i++) await keyboard.press("ArrowLeft");
       await expect(page.getByRole("tab", { name: "Ask" })).toBeFocused();
       await tabTo(page, page.getByRole("button", { name: "What is the score?" }).or(page.getByRole("tabpanel").getByRole("listitem").getByRole("button")).first());
       await keyboard.press("Enter");

@@ -60,7 +60,7 @@ shared/src/
   index.ts     the only public entry; other packages import from here
   engine/      the cricket engine: score.ts (applyBall), figures.ts, crease.ts (strike), result.ts,
                bowling.ts (bowler limits), wickets.ts (possible wickets, free hit),
-               innings.ts (innings end), story.ts (partnerships, overs, fallen wickets), rules.ts (the numbers of a T20 innings), types.ts
+               innings.ts (innings end), story.ts (partnerships, overs, fallen wickets), scorecard.ts, rules.ts (the numbers of a T20 innings), types.ts
   util/        random.ts (seeded, so a match or a failing test can be replayed)
   play/        points.ts (buckets and points)
   messages/    ball.ts (the ball message; its score is read from the engine's state), live.ts (hello, reset),
@@ -76,6 +76,7 @@ server/src/
   match/       bowl.ts (the ball transaction), next-ball.ts (plans, stores and publishes one, for the leader and an admin), feed.ts (stored balls back to ball messages), simulator.ts (chooses each delivery; the engine scores it),
                odds.ts (every number that shapes a match), teams.ts (two fictional sides),
                rounds.ts (rebuild from stored balls, close a round, open the next),
+               scorecard.ts (this match and the last, from their balls: `jsonb` does not keep the batting order),
                leader.ts (advisory lock election), live.ts (the tick loop, run by the leader only), retention.ts
   redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
   live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,

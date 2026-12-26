@@ -57,7 +57,7 @@ export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tel
   const report = (what: string) => (error: unknown) => {
     logger.error({ err: error }, what);
   };
-  app.use("/api/matches", simulateRouter({ pool, tokens, limiter, publish, ...(onBall && { onBall }), onOverEnd: (ball) => announceOver(pool, ball, tell), onError: report("simulate") }));
+  app.use("/api/matches", simulateRouter({ pool, tokens, limiter, publish, ...(onBall && { onBall }), onOverEnd: (ball) => announceOver(pool, ball, tell), onRoundEnd: tell, onError: report("simulate") }));
   // The id only, so the text can be looked up but never sits in the log.
   const onUnchecked = (messageId: number) => {
     logger.warn({ messageId }, "chat message stored after the local filter only");

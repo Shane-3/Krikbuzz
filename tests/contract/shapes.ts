@@ -36,6 +36,21 @@ export const Snapshot = z.strictObject({ match: Match, lastResult: text.nullable
 export const Balls = z.strictObject({ balls: z.array(Ball), truncated: z.literal(true).optional() });
 export const BowledBalls = z.strictObject({ balls: z.array(Ball) });
 
+const Overs = z.string().regex(/^\d{1,2}\.[0-5]$/);
+const Dismissal = z.strictObject({ kind: z.enum(["bowled", "caught", "lbw", "run_out", "stumped"]), bowler: text.nullable(), fielder: text.nullable() });
+const InningsCard = z
+  .strictObject({
+    team: text, runs: Count, wickets: Count.max(10), overs: Overs, runRate: z.number().min(0), target: z.int().min(1).nullable(),
+    batters: z.array(z.strictObject({ name: text, runs: Count, balls: Count, fours: Count, sixes: Count, out: Dismissal.nullable() })).max(11),
+    extras: z.strictObject({ total: Count, wides: Count, noBalls: Count, byes: Count, legByes: Count }),
+    fallOfWickets: z.array(z.strictObject({ batter: text, runs: Count, wickets: z.int().min(1), overs: Overs })),
+    bowlers: z.array(z.strictObject({ name: text, overs: Overs, runs: Count, wickets: Count, economy: z.number().min(0) })),
+  })
+  .refine(({ runs, batters, extras }) => runs === batters.reduce((sum, batter) => sum + batter.runs, extras.total), "the batters and the extras do not add up to the score")
+  .refine(({ wickets, fallOfWickets }) => wickets === fallOfWickets.length, "not every wicket is in fallOfWickets");
+const Scorecard = z.strictObject({ round: z.int().min(1), innings: z.array(InningsCard).min(1).max(2), result: text.nullable() });
+export const Scorecards = z.strictObject({ scorecard: Scorecard, last: Scorecard.nullable() });
+
 const User = z.strictObject({ id: z.uuid(), email: z.email(), name: text, role: z.enum(["fan", "admin"]) });
 export const SignedIn = z.strictObject({ token: z.jwt(), user: User });
 export const Me = z.strictObject({ user: User });
@@ -64,4 +79,5 @@ export const Message = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("reset"), matchId: text }),
   z.strictObject({ type: z.literal("leaderboard"), matchId: text, ballSeq: z.int(), leaderboard: z.array(Entry) }),
   z.strictObject({ type: z.literal("prediction_result"), matchId: text, ballSeq: z.int(), round: z.int(), innings: Innings, over: Over, runs: Count, bucket: Bucket }),
+  z.strictObject({ type: z.literal("round_end"), matchId: text, ballSeq: z.int(), round: z.int().min(1), result: text }),
 ]);

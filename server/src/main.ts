@@ -112,6 +112,7 @@ const live = startLive({
   publish: sender.publish,
   onBall: commentator.onBall,
   onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
+  onRoundEnd: sender.tell,
   onError: (error) => {
     logger.error({ err: error }, "live match");
   },

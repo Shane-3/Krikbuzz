@@ -124,6 +124,17 @@ describe("what an admin bowls", () => {
   });
 });
 
+describe("when an admin bowls the last ball of a match", () => {
+  it("the fans are told who won, once", async () => {
+    const fan = connectFan(app.url, "?matchId=demo&since=0");
+    await waitFor("hello", () => fan.messages.length > 0);
+    for (let i = 0; i < 4; i++) await bowled({ count: 6, outcome: "wicket" });
+    await waitFor("the ball after the match", () => fan.balls().length === 24 && fan.messages.some((m) => m.type === "round_end"));
+    expect(fan.messages.filter((m) => m.type === "round_end")).toEqual([{ type: "round_end", matchId: "demo", ballSeq: 20, round: 1, result: "Match tied" }]);
+    await fan.close();
+  });
+});
+
 describe("what is refused", () => {
   it.each([{ count: 0 }, { count: 7 }, { count: 1.5 }, { count: "6" }, { count: null }, { outcome: "5" }, { outcome: "out" }, { outcome: "" }])("%j: 400, and nothing is bowled", async (body) => {
     expect(await simulate(admin, body)).toMatchObject({ status: 400, body: { error: { code: "invalid" } } });

@@ -113,7 +113,14 @@ describe("the match", () => {
     fails(await get(`${NOWHERE}/commentary`), 404, "not_found");
   });
 
-  it.todo("GET /api/matches/:id/scorecard is in REQUIREMENTS.md and not built yet");
+  it("GET /api/matches/:id/scorecard gives the match in play and the last one", async () => {
+    const { match } = good(await get(DEMO), 200, shapes.Snapshot);
+    const { scorecard, last } = good(await get(`${DEMO}/scorecard`), 200, shapes.Scorecards);
+    // On the live link a match can end between the two requests.
+    expect([match.round, match.round + 1]).toContain(scorecard.round);
+    if (last !== null) expect([last.round, last.innings.length, last.result === null]).toEqual([scorecard.round - 1, 2, false]);
+    fails(await get(`${NOWHERE}/scorecard`), 404, "not_found");
+  });
 });
 
 describe("predictions", () => {
@@ -237,5 +244,5 @@ describe("WS /ws", () => {
     expect([unknown.closeCode(), wrong.closeCode()]).toEqual([4404, 4400]);
   });
 
-  it.todo("round_end and summary are in REQUIREMENTS.md and not built yet");
+  it.todo("summary is in REQUIREMENTS.md and not built yet");
 });

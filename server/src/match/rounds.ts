@@ -46,10 +46,7 @@ export async function rebuildMatch(pool: pg.Pool, matchId: string): Promise<Load
  */
 export async function finishRound(pool: pg.Pool, matchId: string, round: number, match: MatchState): Promise<void> {
   if (!match.ended || match.first === null) throw new Error(`round ${String(round)} has not ended`);
-  const result = matchResult(match.first, match.current);
-  // At the end of the chase, `batting` is the chasing side and `bowling` the side that batted first.
-  const text = describeResult(result, match.bowling.name, match.batting.name);
-  const scorecard = { first: match.first, second: match.current, result };
+  const scorecard = { first: match.first, second: match.current, result: matchResult(match.first, match.current) };
 
   const client = await pool.connect();
   try {
@@ -57,7 +54,7 @@ export async function finishRound(pool: pg.Pool, matchId: string, round: number,
     const closed = await client.query(
       `UPDATE rounds SET result = $3, scorecard = $4, ended_at = now()
        WHERE match_id = $1 AND round = $2 AND ended_at IS NULL`,
-      [matchId, round, text, scorecard],
+      [matchId, round, resultOf(match), scorecard],
     );
     if (closed.rowCount === 0) {
       await client.query("ROLLBACK");
@@ -74,6 +71,13 @@ export async function finishRound(pool: pg.Pool, matchId: string, round: number,
   } finally {
     client.release();
   }
+}
+
+/** Who won, in words. The match must have ended. */
+export function resultOf(match: MatchState): string {
+  if (match.first === null) throw new Error("the second innings has not begun");
+  // At the end of the chase, `batting` is the chasing side and `bowling` the side that batted first.
+  return describeResult(matchResult(match.first, match.current), match.bowling.name, match.batting.name);
 }
 
 async function currentRound(pool: pg.Pool, matchId: string): Promise<number> {

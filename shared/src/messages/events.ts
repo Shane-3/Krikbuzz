@@ -42,5 +42,15 @@ export interface CommentaryMessage {
   source: "live" | "bank" | "template";
 }
 
+/** Who won. It follows the last ball of a match, once the next match is open. */
+export interface RoundEndMessage {
+  type: "round_end";
+  matchId: string;
+  ballSeq: number;
+  round: number;
+  /** Such as "Falcons won by 3 wickets". */
+  result: string;
+}
+
 /** Everything sent to all fans of a match that is not a ball. Unlike a ball, a lost one is not repaired. */
-export type MatchEvent = PredictionResultMessage | LeaderboardMessage | ChatMessage | CommentaryMessage;
+export type MatchEvent = PredictionResultMessage | LeaderboardMessage | RoundEndMessage | ChatMessage | CommentaryMessage;

@@ -77,6 +77,9 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | What is in the answer to a question? | `answer`, one or more sentences, and `from`, the balls it was worked out from, such as "the first innings, up to 12.3 overs". `from` is `null` if the question was refused |
 | What status does a refused question get? | 200, with an `answer` that says what can be asked: the request was good, and sending it again would change nothing. 404 for an unknown match |
 | How many questions can a fan ask? | 10 a minute, then 429 with `Retry-After`. A question has 1 to 200 characters |
+| What is in the scorecard? | `{scorecard, last}`: the match in play and the one before it, or `null` if there is none. Each has `round`, `innings` and `result`, which is `null` until the match ends. The chase is there as soon as the first innings has ended |
+| What is in an innings of the scorecard? | `team`, `runs`, `wickets`, `overs`, `runRate`, `target`, `batters` in the order they came in, each with `out` (`kind`, `bowler`, `fielder`) or `null`, `extras` with their `total`, `fallOfWickets` with the score just after each, and `bowlers` with `economy`. 404 for an unknown match |
+| What does `round_end` carry? | `matchId`, `ballSeq` of the last ball, `round` and `result`, such as "Falcons won by 3 wickets". It is sent once the next match is open, so the scorecard then has this one as `last`. A lost one is not sent again; the balls tell the same |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |

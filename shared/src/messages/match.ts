@@ -1,3 +1,4 @@
+import type { Scorecard } from "../engine/scorecard.js";
 import type { BallMessage } from "./ball.js";
 
 export interface MatchInfo {
@@ -21,4 +22,12 @@ export interface MatchSnapshot {
   lastResult: string | null;
   /** Every ball of the round in play, from its first. */
   balls: BallMessage[];
+}
+
+/** GET /api/matches/:id/scorecard */
+export interface Scorecards {
+  /** The match in play, or the one that has just ended until the next begins. */
+  scorecard: Scorecard;
+  /** The match before it. Null in the first one. */
+  last: Scorecard | null;
 }

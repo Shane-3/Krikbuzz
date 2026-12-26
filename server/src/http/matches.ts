@@ -4,6 +4,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { currentCommentary } from "../ai/commentary.js";
 import { ballsSince } from "../match/feed.js";
+import { readScorecards } from "../match/scorecard.js";
 import { leaderboard } from "../play/leaderboard.js";
 import { HttpError } from "./errors.js";
 import { MatchId, Since } from "./params.js";
@@ -50,6 +51,13 @@ export function matchesRouter(pool: pg.Pool): Router {
     const commentary = params.success ? await currentCommentary(pool, params.data.id) : null;
     if (commentary === null) throw new HttpError(404, "not_found", "There is no match with this id.");
     res.json({ commentary });
+  });
+
+  router.get("/:id/scorecard", async (req, res) => {
+    const params = MatchParams.safeParse(req.params);
+    const cards = params.success ? await readScorecards(pool, params.data.id) : null;
+    if (cards === null) throw new HttpError(404, "not_found", "There is no match with this id.");
+    res.json(cards);
   });
 
   router.get("/:id/leaderboard", async (req, res) => {

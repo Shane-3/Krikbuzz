@@ -39,6 +39,7 @@
   --radius-control: 6px;
   --radius-ball: 999px;
   --shadow-*: initial;
+  --shadow-sheet: 0 0 48px color-mix(in srgb, var(--color-ink) 28%, transparent);
 }
 
 /* The side that is batting owns the colour. */
@@ -91,7 +92,21 @@
   }
 }
 
+/* A pick is scored: its points come up from below the bar. */
+@utility points-rise {
+  animation: points-rise 300ms ease-out;
+}
+@keyframes points-rise {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .points-rise {
+    animation: none;
+  }
   *,
   ::before,
   ::after {

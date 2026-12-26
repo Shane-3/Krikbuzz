@@ -47,7 +47,7 @@ export function authRouter(pool: pg.Pool, tokens: Tokens, limiter: Limiter): Rou
     const taken = await limiter.take(SIGNUPS, req.ip ?? "");
     if (!taken.allowed) throw tooMany("signups from this address", taken.retryAfterS);
     const user = await createUser(pool, email, name, await hashPassword(password));
-    if (user === null) throw new HttpError(409, "email_taken", "This email already has an account. Log in instead.");
+    if (user === null) throw new HttpError(409, "email_taken", "This email already has an account. Sign in instead.");
     res.status(201).json({ token: await tokens.sign(user.id), user });
   });
 
@@ -95,6 +95,6 @@ export async function requireUser(req: Request, pool: pg.Pool, tokens: Tokens): 
   const token = /^Bearer (\S+)$/i.exec(req.get("authorization") ?? "")?.[1];
   const id = token === undefined ? null : await tokens.read(token);
   const user = id === null ? null : await findUserById(pool, id);
-  if (user === null) throw new HttpError(401, "unauthorized", "Log in to continue.");
+  if (user === null) throw new HttpError(401, "unauthorized", "Sign in to continue.");
   return user;
 }

@@ -3,8 +3,9 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { pino } from "pino";
+import { createAsker } from "../../../server/src/ai/ask/ask.js";
 import { createCommentator } from "../../../server/src/ai/commentary.js";
-import type { Decide } from "../../../server/src/ai/gemini.js";
+import type { Choose, Decide } from "../../../server/src/ai/gemini.js";
 import { createModerator } from "../../../server/src/chat/moderation.js";
 import { createApp } from "../../../server/src/http/app.js";
 import { createHub, type Hub } from "../../../server/src/live/hub.js";
@@ -50,6 +51,8 @@ export interface TestAppOptions {
   publish?: (ball: BallMessage) => Promise<void>;
   /** The AI that checks chat. Without it, the local filter works alone. */
   decide?: Decide;
+  /** The AI that chooses what a question is about. Without it, the rules work alone. */
+  choose?: Choose;
   /** True to give each ball an admin bowls its line, from the bank. */
   commentary?: boolean;
   /** The folder of the built web app. */
@@ -81,7 +84,8 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
   const { tell = toOwnFans, publish = ballToOwnFans, decide = null } = options;
   const { onBall } = createCommentator({ pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError });
   const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, tell, publish, ...(options.commentary && { onBall }), webDir: options.webDir ?? null }));
+  const ask = createAsker({ pool, choose: options.choose ?? null, dailyCap: 1000, onError });
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, ask, tell, publish, ...(options.commentary && { onBall }), webDir: options.webDir ?? null }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

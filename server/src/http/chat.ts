@@ -8,26 +8,12 @@ import type { Moderate } from "../chat/moderation.js";
 import type { Limit, Limiter } from "../redis/rateLimit.js";
 import { requireUser } from "./auth.js";
 import { HttpError, tooMany } from "./errors.js";
-import { MatchId } from "./params.js";
+import { fanText, MatchId } from "./params.js";
 
 const CHAT: Limit = { name: "chat", max: 5, windowMs: 10_000 };
 const MAX_CHARACTERS = 280;
 
-const ChatBody = z.object({
-  text: z
-    .string("Write a message.")
-    // One row for each message, so new lines become spaces.
-    .transform((text) => text.replace(/\s+/g, " ").trim())
-    .pipe(
-      z
-        .string()
-        // A letter, number, sign or emoji. Without one, the row would look empty.
-        .regex(/[\p{L}\p{N}\p{P}\p{S}]/u, "Write a message.")
-        // Code points, as PostgreSQL counts them. `length` would count one emoji as two.
-        .refine((text) => Array.from(text).length <= MAX_CHARACTERS, `A message can have at most ${String(MAX_CHARACTERS)} characters.`)
-        .regex(/^\P{Cc}*$/u, "The message has a character that cannot be used."),
-    ),
-});
+const ChatBody = z.object({ text: fanText("a message", MAX_CHARACTERS) });
 
 export interface ChatOptions {
   pool: pg.Pool;

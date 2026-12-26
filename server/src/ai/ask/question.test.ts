@@ -1,6 +1,6 @@
 import { OFFERED } from "@krikbuzz/shared";
 import { describe, expect, it } from "vitest";
-import { matchRule, readDetails } from "./question.js";
+import { closestPlayer, matchRule, readDetails } from "./question.js";
 
 const none = { players: [], side: null, innings: null, over: null };
 
@@ -27,6 +27,26 @@ describe("what code reads from a question", () => {
     ["the gadreful lelek", {}],
   ])("%s", (text, expected) => {
     expect(readDetails(text)).toEqual({ ...none, ...expected });
+  });
+});
+
+describe("a misspelt name", () => {
+  it.each([
+    ["vetath how many runs?", "R. Vettath"],
+    ["tell me about ardhapur's innings", "H. Ardhapure"],
+    ["Sahasrabuddhey wickets", "U. Sahasrabudhe"],
+    ["is kamta out", "N. Kamat"],
+    ["pereria?", "A. Pereira"],
+    // Real cricketers, whose names are near those of ours.
+    ["how is Kohli doing", null],
+    ["how is Dhoni doing", null],
+    ["Kumar's wickets", null],
+    ["Jadeja figures", null],
+    // Too short to guess.
+    ["how is lela doing", null],
+    ["", null],
+  ])("%s", (text, name) => {
+    expect(closestPlayer(text)).toBe(name);
   });
 });
 

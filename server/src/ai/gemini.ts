@@ -18,37 +18,66 @@ export interface YesNoQuestion {
  */
 export type Decide = (input: string, questions: Record<string, YesNoQuestion>) => Promise<Record<string, number> | "refused">;
 
-const Answer = z.object({
-  answers: z.record(z.string(), z.object({ noul: z.number().min(0).max(1) })).default({}),
+export interface ChoiceQuestion {
+  instructions: string;
+  /** What each option means. It always chooses one, so "none of these" must be an option too. */
+  options: Record<string, string>;
+}
+
+/** The option chosen, and how sure it is, from 0 to 1. The caller must check the option: it is text from outside. */
+export interface Choice {
+  choice: string;
+  confidence: number;
+}
+
+/** Chooses one option for each question about one input. "refused" and rejections are as for Decide. */
+export type Choose = (input: string, questions: Record<string, ChoiceQuestion>) => Promise<Record<string, Choice> | "refused">;
+
+const Share = z.number().min(0).max(1);
+const YesNoAnswer = z.object({ noul: Share }).transform(({ noul }) => noul);
+const ChoiceAnswer = z.object({ choice: z.string(), confidence: Share });
+const Decided = z.object({
+  answers: z.record(z.string(), z.unknown()).default({}),
   // The reference page says that a refusal comes here. In fact it comes as an error with status 400.
   prompt_feedback: z.object({ block_reason: z.string().optional() }).optional(),
   error: z.object({ code: z.union([z.string(), z.number()]).optional() }).optional(),
 });
 const CONTENT_REASONS = ["safety", "blocklist", "prohibited_content"];
 
+interface DecisionOptions {
+  apiKey: string;
+  model?: string;
+  baseUrl?: string;
+}
+
 /** The Decisions API, https://aistudio.google.com/docs/decisions-api. It can only score, never write. */
-export function createGemini({ apiKey, model = DECISION_MODEL, baseUrl = GOOGLE }: { apiKey: string; model?: string; baseUrl?: string }): Decide {
-  return async (input, questions) => {
-    const { response, json } = await post(`${baseUrl}/v1beta/decisions`, apiKey, TIMEOUT_MS, {
-      model,
-      input,
-      questions: Object.fromEntries(Object.entries(questions).map(([key, question]) => [key, { type: "noul", ...question }])),
-    });
-    // The errors here never quote the answer, which could repeat what a fan wrote.
-    const body = Answer.safeParse(json);
-    const reason = body.data?.error?.code ?? body.data?.prompt_feedback?.block_reason;
-    if (CONTENT_REASONS.includes(String(reason))) return "refused";
-    if (!response.ok) throw new Error(`Gemini answered ${String(response.status)}`);
-    if (!body.success) throw new Error("Gemini sent an answer of another shape");
-    const { answers } = body.data;
-    return Object.fromEntries(
-      Object.keys(questions).map((key) => {
-        const answer = answers[key];
-        if (answer === undefined) throw new Error(`Gemini left out the answer to "${key}"`);
-        return [key, answer.noul];
-      }),
-    );
-  };
+export function createGemini(options: DecisionOptions): Decide {
+  return (input, questions) => decisions(options, input, mapValues(questions, (question) => ({ type: "noul", ...question })), YesNoAnswer);
+}
+
+/** The same API, choosing from a list. */
+export function createChooser(options: DecisionOptions): Choose {
+  return (input, questions) => decisions(options, input, mapValues(questions, ({ instructions, options: criteria }) => ({ type: "choice", instructions, criteria })), ChoiceAnswer);
+}
+
+async function decisions<T>({ apiKey, model = DECISION_MODEL, baseUrl = GOOGLE }: DecisionOptions, input: string, questions: Record<string, object>, shape: z.ZodType<T>): Promise<Record<string, T> | "refused"> {
+  const { response, json } = await post(`${baseUrl}/v1beta/decisions`, apiKey, TIMEOUT_MS, { model, input, questions });
+  // The errors here never quote the answer, which could repeat what a fan wrote.
+  const body = Decided.safeParse(json);
+  const reason = body.data?.error?.code ?? body.data?.prompt_feedback?.block_reason;
+  if (CONTENT_REASONS.includes(String(reason))) return "refused";
+  if (!response.ok) throw new Error(`Gemini answered ${String(response.status)}`);
+  if (!body.success) throw new Error("Gemini sent an answer of another shape");
+  const { answers } = body.data;
+  return mapValues(questions, (_question, key) => {
+    const answer = shape.safeParse(answers[key]);
+    if (!answer.success) throw new Error(`Gemini left out the answer to "${key}", or gave it another shape`);
+    return answer.data;
+  });
+}
+
+function mapValues<A, B>(record: Record<string, A>, change: (value: A, key: string) => B): Record<string, B> {
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, change(value, key)]));
 }
 
 /** Writes a short text about `input`, or rejects. The caller must check the text: it can hold anything. */

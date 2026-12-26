@@ -7,11 +7,11 @@ export const INTENT_MEANINGS = {
   run_rate: "The current scoring rate of a team, in runs an over.",
   overs_left: "How many overs or balls of the innings are left.",
   top_scorer: "Which batter has the most runs, or who is batting best.",
-  player: "How one named player is doing: runs, balls faced, wickets taken, runs given away, economy, whether or how they got out.",
+  player: "How one named player is doing, or their innings: runs, balls faced, wickets taken, runs given away, economy, whether or how they got out.",
   at_crease: "Who is batting right now, or who is on strike.",
   top_bowler: "Which bowler has the most wickets, or who is bowling best.",
-  bowling_now: "Who is bowling right now.",
-  partnership: "The partnership of the two batters who are in now.",
+  bowling_now: "Who is bowling, or has the ball, right now.",
+  partnership: "The partnership, or stand, of the two batters who are in now.",
   best_partnership: "The biggest partnership of the match or of an innings.",
   over: "What happened in one over that is given by its number, or who bowled it.",
   this_over: "What happened in the over that is being bowled now.",
@@ -23,7 +23,7 @@ export const INTENT_MEANINGS = {
   extras: "How many extras, wides, no-balls, byes or leg byes were given.",
   last_wicket: "The latest wicket: who got out last, and how.",
   wickets: "How many wickets have fallen, or a list of who is out.",
-  result: "Who won, or how the last match ended.",
+  result: "Who won, or how the previous match between these two teams ended.",
   teams: "Which teams are playing, or which team batted first.",
 } as const;
 
@@ -80,6 +80,33 @@ function simplify(text: string): string {
 function playerIn(name: string): RegExp {
   const [initial = "", surname = ""] = name.toLowerCase().split(". ");
   return new RegExp(`\\b(?:${initial} )?${surname}\\b`, "g");
+}
+
+/** The player whose surname a word of the text nearly spells, or null. One slip, or two in a long name. */
+export function closestPlayer(text: string): string | null {
+  const words = simplify(text).split(" ");
+  const near = PLAYERS.filter((name) => {
+    const surname = name.toLowerCase().replace(/^.* /, "");
+    const allowed = surname.length < 5 ? 0 : surname.length < 8 ? 1 : 2;
+    return words.some((word) => slips(word, surname) <= allowed);
+  });
+  return near.length === 1 ? (near[0] ?? null) : null;
+}
+
+/** How many letters were added, left out, changed or swapped with the next one (the Damerau-Levenshtein distance). */
+function slips(a: string, b: string): number {
+  let [twoBack, back] = [[] as number[], Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const at = (cells: number[], index: number) => cells[index] ?? Infinity;
+      const changed = at(back, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1);
+      const swapped = a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? at(twoBack, j - 2) + 1 : Infinity;
+      row.push(Math.min(at(back, j) + 1, at(row, j - 1) + 1, changed, swapped));
+    }
+    [twoBack, back] = [back, row];
+  }
+  return back[b.length] ?? Infinity;
 }
 
 const sideIn = (name: string) => new RegExp(`\\b(against |versus |vs |v )?(?:the )?${name.toLowerCase().replace(/s$/, "s?")}\\b`, "g");

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 export interface GeminiCall {
   url: string;
   headers: IncomingHttpHeaders;
-  body: { model: string; input: string; questions: Record<string, { type: string; instructions: string }>; system_instruction?: string; store?: boolean };
+  body: { model: string; input: string; questions: Record<string, { type: string; instructions: string; criteria: Record<string, string> }>; system_instruction?: string; store?: boolean };
 }
 
 export interface FakeGemini {
@@ -19,6 +19,14 @@ export interface FakeGemini {
 export function scoring(scores: Record<string, number> = {}): FakeGemini["reply"] {
   return ({ body }, res) => {
     const answers = Object.keys(body.questions).map((key) => [key, { type: "noul", noul: scores[key] ?? 0.01, confidence: 0.9 }]);
+    res.setHeader("content-type", "application/json").end(JSON.stringify({ answers: Object.fromEntries(answers) as unknown, usage: {} }));
+  };
+}
+
+/** Answers like the Decisions API when it has to choose: `picks` holds the choice for each question, and `sure` how sure it is. */
+export function choosing(picks: Record<string, string>, sure = 0.97): FakeGemini["reply"] {
+  return ({ body }, res) => {
+    const answers = Object.keys(body.questions).map((key) => [key, { type: "choice", choice: picks[key] ?? "unsupported", probabilities: {}, confidence: sure }]);
     res.setHeader("content-type", "application/json").end(JSON.stringify({ answers: Object.fromEntries(answers) as unknown, usage: {} }));
   };
 }

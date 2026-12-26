@@ -95,7 +95,7 @@ const ANSWERS: Record<Intent, (asked: Asked) => Reply> = {
     const ended = finalResult(match);
     if (ended !== null) return ended;
     const figures = bowling.current === null ? undefined : bowlers[bowling.current];
-    if (bowling.current !== null && figures !== undefined) return `${bowling.current} is bowling. ${bowlingStory(bowling.current, figures)}`;
+    if (bowling.current !== null && figures !== undefined) return `${bowling.current} is bowling, with ${bowlingStory(figures)}`;
     if (bowling.previous !== null) return `${bowling.previous} has just finished an over. The next bowler is not known yet.`;
     return `${now.bowling} have not bowled yet.`;
   },

@@ -75,7 +75,7 @@ describe("the answer to each kind of question (M6.4)", () => {
   });
 
   it("bowling_now", () => {
-    expect(says(inFirst, "bowling_now")).toBe("C. Lele is bowling. C. Lele has taken 1 wicket for 2 runs in 0.3 overs, 4 an over.");
+    expect(says(inFirst, "bowling_now")).toBe("C. Lele is bowling, with 1 wicket for 2 runs in 0.3 overs, 4 an over.");
     const between = matchSoFar(1, [bowlInnings(MARINERS, FALCONS, [0, 0, 0, 0, 0, 0]), []], null);
     expect(says(between, "bowling_now")).toBe("B. Jathar has just finished an over. The next bowler is not known yet.");
   });

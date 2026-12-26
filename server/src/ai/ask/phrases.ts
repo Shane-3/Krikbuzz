@@ -57,15 +57,16 @@ export function playerStory(name: string, innings: readonly PlayedInnings[]): st
       if (fall !== undefined) parts.push(`${name} made ${batting(batter)}${boundary}. ${describeWicket(fall.wicket, fall.bowler)}.`);
       else parts.push(`${name} ${over ? "made" : "has"} ${batting(batter)}${boundary}, ${over ? "" : "and is "}not out.`);
     }
-    if (bowler !== undefined) parts.push(bowlingStory(name, bowler));
+    if (bowler !== undefined) parts.push(`${name} has taken ${bowlingStory(bowler)}`);
   }
   return parts.length === 0 ? `${name} has not batted or bowled yet in this match.` : parts.join(" ");
 }
 
-export function bowlingStory(name: string, { wickets, runs, legalBalls }: BowlerFigures): string {
+/** Such as "2 wickets for 19 runs in 2.3 overs, 7.6 an over." */
+export function bowlingStory({ wickets, runs, legalBalls }: BowlerFigures): string {
   // The rate of a bowler whose only balls were wides cannot be given.
   const rate = legalBalls === 0 ? "" : `, ${String(runRate(runs, legalBalls))} an over`;
-  return `${name} has taken ${wicketsOf(wickets)} for ${count(runs, "run")} in ${overs(legalBalls)}${rate}.`;
+  return `${wicketsOf(wickets)} for ${count(runs, "run")} in ${overs(legalBalls)}${rate}.`;
 }
 
 export function extrasOf({ batting: side, story: { state } }: PlayedInnings): string {

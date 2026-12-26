@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pino } from "pino";
 import { z } from "zod";
+import { createAsker } from "./ai/ask/ask.js";
 import { createCommentator } from "./ai/commentary.js";
-import { createGemini, createWriter } from "./ai/gemini.js";
+import { createChooser, createGemini, createWriter } from "./ai/gemini.js";
 import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
@@ -33,6 +34,8 @@ const env = z
     GEMINI_API_KEY: z.string().default(""),
     // Google's free limit is 10,000 a day for the model, and Ask needs a share of it.
     AI_MODERATION_DAILY: z.coerce.number().int().min(0).default(7_000),
+    // What the free limit has left for Ask. Both use the same model.
+    AI_ASK_DAILY: z.coerce.number().int().min(0).default(3_000),
     // Google does not publish the free limit of the writing model. Others report about 500 a day.
     AI_COMMENTARY_DAILY: z.coerce.number().int().min(0).default(400),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -52,13 +55,22 @@ const onRedisError = (error: unknown) => {
 const redis = createRedis(env.REDIS_URL, onRedisError);
 const sender = createSender(redis, "demo");
 
-if (env.GEMINI_API_KEY === "") logger.warn("GEMINI_API_KEY is not set: only the local filter checks chat, and no AI writes commentary");
+if (env.GEMINI_API_KEY === "") logger.warn("GEMINI_API_KEY is not set: only the local filter checks chat, no AI writes commentary, and Ask knows only common questions");
 const moderate = createModerator({
   pool,
   decide: env.GEMINI_API_KEY === "" ? null : createGemini({ apiKey: env.GEMINI_API_KEY }),
   dailyCap: env.AI_MODERATION_DAILY,
   onError: (error) => {
     logger.error({ err: error }, "moderation");
+  },
+});
+
+const ask = createAsker({
+  pool,
+  choose: env.GEMINI_API_KEY === "" ? null : createChooser({ apiKey: env.GEMINI_API_KEY }),
+  dailyCap: env.AI_ASK_DAILY,
+  onError: (error) => {
+    logger.error({ err: error }, "ask");
   },
 });
 
@@ -74,7 +86,7 @@ const commentator = createCommentator({
 });
 const lineKeeper = commentator.keepFilling("demo");
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, ask, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });

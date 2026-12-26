@@ -1,5 +1,7 @@
 import { formatOvers } from "@krikbuzz/shared";
 import type { SignedIn } from "../account/session.js";
+import type { AskState } from "../ask/ask.js";
+import { AskPanel } from "../ask/AskPanel.js";
 import type { ChatState } from "../chat/chat.js";
 import { ChatPanel } from "../chat/ChatPanel.js";
 import { sideBatting, type LiveMatch } from "../live/match.js";
@@ -25,6 +27,8 @@ export interface FanActions {
   reload: () => void;
   reloadChat: () => void;
   send: (text: string) => Promise<boolean>;
+  writeQuestion: (text: string) => void;
+  ask: (question: string) => void;
 }
 
 interface MatchScreenProps {
@@ -33,10 +37,11 @@ interface MatchScreenProps {
   game: GameState;
   chat: ChatState;
   lines: Lines;
+  ask: AskState;
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, chat, lines, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, lines, ask, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
@@ -86,6 +91,7 @@ export function MatchScreen({ state, user, game, chat, lines, actions }: MatchSc
                 { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} lines={lines} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
+                { name: "Ask", panel: <AskPanel ask={ask} match={match} onText={actions.writeQuestion} onAsk={actions.ask} /> },
               ]}
             />
           </div>

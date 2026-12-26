@@ -4,6 +4,7 @@ import { createSession } from "./account/session.js";
 import { SignIn } from "./account/SignIn.js";
 import { WaitingPick } from "./account/WaitingPick.js";
 import { callApi } from "./api.js";
+import { createAsk } from "./ask/ask.js";
 import { createChat } from "./chat/chat.js";
 import { useMatchStream } from "./live/useMatchStream.js";
 import { createCommentary } from "./match/commentary.js";
@@ -29,6 +30,7 @@ const session = createSession(
 );
 const game = createGame(MATCH_ID, session.call);
 const chat = createChat(MATCH_ID, session.call);
+const ask = createAsk(MATCH_ID, session.call);
 const commentary = createCommentary(MATCH_ID, callApi);
 
 function receive(event: MatchEvent): void {
@@ -37,10 +39,16 @@ function receive(event: MatchEvent): void {
   if (event.type === "commentary") commentary.receive(event);
 }
 
+/** What a fan was doing when the sign in sheet opened, to be carried on after it. */
+interface Waiting {
+  pick?: PickRequest;
+  question?: string;
+}
+
 export function App() {
   const state = useMatchStream(MATCH_ID, receive);
   const signedIn = useStore(session);
-  const [sheet, setSheet] = useState<{ pick: PickRequest | null } | null>(null);
+  const [sheet, setSheet] = useState<Waiting | null>(null);
   const live = state.status === "live";
   const userId = signedIn?.user.id;
 
@@ -56,7 +64,9 @@ export function App() {
   }, [live, userId]);
   useEffect(
     () => () => {
-      if (userId !== undefined) game.forgetPicks();
+      if (userId === undefined) return;
+      game.forgetPicks();
+      ask.forget();
     },
     [userId],
   );
@@ -70,26 +80,33 @@ export function App() {
   async function send(text: string): Promise<boolean> {
     const sent = session.get() !== null && (await chat.send(text));
     // The message stays in its box while the fan signs in.
-    if (session.get() === null) setSheet({ pick: null });
+    if (session.get() === null) setSheet({});
     return sent;
+  }
+
+  async function askMatch(question: string): Promise<void> {
+    if (session.get() !== null) await ask.send(question, state.match?.round ?? 0);
+    if (session.get() === null) setSheet({ question });
   }
 
   const actions: FanActions = {
     signIn: () => {
-      setSheet({ pick: null });
+      setSheet({});
     },
     signOut: session.leave,
     pick: (pick) => void place(pick),
     reload: () => void game.loadTable(),
     reloadChat: () => void chat.load(),
     send,
+    writeQuestion: ask.write,
+    ask: (question) => void askMatch(question),
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} actions={actions} />
       {sheet !== null && (
         <SignIn
-          start={sheet.pick === null ? "login" : "signup"}
+          start={sheet.pick === undefined && sheet.question === undefined ? "login" : "signup"}
           session={session}
           onClose={() => {
             setSheet(null);
@@ -97,10 +114,12 @@ export function App() {
           onDone={() => {
             setSheet(null);
             // Sent even if the over looks closed: the database decides, and its answer says why.
-            if (sheet.pick !== null) void place(sheet.pick);
+            if (sheet.pick !== undefined) void place(sheet.pick);
+            if (sheet.question !== undefined) void askMatch(sheet.question);
           }}
         >
-          {sheet.pick !== null && <WaitingPick pick={sheet.pick} match={state.match} />}
+          {sheet.pick !== undefined && <WaitingPick pick={sheet.pick} match={state.match} />}
+          {sheet.question !== undefined && <p className="mt-4 bg-screen px-3 py-2 wrap-anywhere">{sheet.question}</p>}
         </SignIn>
       )}
     </>

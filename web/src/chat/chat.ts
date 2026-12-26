@@ -1,6 +1,7 @@
 import { ballNumber, type BallMessage, type ChatMessage } from "@krikbuzz/shared";
 import { ApiError } from "../api.js";
 import { createStore, type Store } from "../store.js";
+import { countDown } from "../wait.js";
 
 /** A page can stay open for days, so the oldest messages are let go. */
 const KEPT = 200;
@@ -36,11 +37,6 @@ export function createChat(matchId: string, call: (path: string, body?: unknown)
     return [...byId.values()].sort((a, b) => b.id - a.id).slice(0, KEPT);
   }
 
-  function countDown(waitS: number): void {
-    change({ waitS, problem: waitS === 0 ? null : `You can send again in ${String(waitS)} second${waitS === 1 ? "" : "s"}.` });
-    if (waitS > 0) setTimeout(countDown, 1000, waitS - 1);
-  }
-
   return {
     get: store.get,
     subscribe: store.subscribe,
@@ -65,7 +61,7 @@ export function createChat(matchId: string, call: (path: string, body?: unknown)
         return true;
       } catch (error) {
         change({ sending: false, problem: error instanceof ApiError ? error.message : "This was not sent. Try again." });
-        if (error instanceof ApiError && error.retryAfterS !== null) countDown(error.retryAfterS);
+        if (error instanceof ApiError && error.retryAfterS !== null) countDown(error.retryAfterS, "send", change);
         return false;
       }
     },

@@ -2,6 +2,7 @@ import type { BallMessage, Bucket, ChatMessage, LeaderboardEntry, Prediction } f
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
+import type { AskState } from "../ask/ask.js";
 import type { ChatState } from "../chat/chat.js";
 import type { Commentary } from "./commentary.js";
 import type { StreamState } from "../live/stream.js";
@@ -15,7 +16,7 @@ const matchOf = (balls: BallMessage[]) => fromSnapshot(snapshotOf(balls));
 const played = (...what: What[]) => matchOf(what.map(bowler()));
 
 const nothing = () => undefined;
-const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, send: () => Promise.resolve(true) };
+const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, send: () => Promise.resolve(true), writeQuestion: nothing, ask: nothing };
 const meera = { id: "u1", name: "Meera" };
 
 interface Shown {
@@ -23,9 +24,10 @@ interface Shown {
   game?: Partial<GameState>;
   chat?: Partial<ChatState>;
   lines?: ReturnType<Commentary["get"]>;
+  ask?: Partial<AskState>;
 }
 
-function draw(state: Partial<StreamState>, { user, game, chat, lines }: Shown = {}): string {
+function draw(state: Partial<StreamState>, { user, game, chat, lines, ask }: Shown = {}): string {
   return renderToStaticMarkup(
     <MatchScreen
       state={{ status: "live", match: null, caughtUp: 0, ...state }}
@@ -33,6 +35,7 @@ function draw(state: Partial<StreamState>, { user, game, chat, lines }: Shown = 
       game={{ picks: [], table: [], tableFailed: false, sending: false, problem: null, ...game }}
       chat={{ messages: [], status: "ready", sending: false, problem: null, waitS: 0, ...chat }}
       lines={lines ?? new Map()}
+      ask={{ answers: [], draft: "", asking: null, problem: null, waitS: 0, ...ask }}
       actions={actions}
     />,
   );
@@ -78,6 +81,33 @@ describe("what the match screen says", () => {
 
   it("lists the latest ball first, numbered as a scorer does", () => {
     expect(read({ match: played(1, "wd", 0, 0, 0, 0, 0) })).toMatch(/0\.6 .*0\.5 .*0\.2 .*0\.2 .*0\.1 /);
+  });
+});
+
+describe("Ask", () => {
+  it("offers three questions, and says where the numbers come from", () => {
+    const text = read({ match: played(4) });
+    for (const part of ["Or tap one of these", "Who has the most runs?", "What is the partnership now?", "How is A doing?", "An AI reads it. The answer is counted from the balls."]) expect(text).toContain(part);
+  });
+
+  it("shows an answer with the overs it was worked out from, and a refusal without", () => {
+    const match = played(4);
+    const answers = [
+      { id: 2, round: match.round, question: "Will it rain?", answer: "I can only answer from this match.", from: null },
+      { id: 1, round: match.round, question: "Top scorer?", answer: "A has the most runs, 4 from 1 ball.", from: "the first innings, up to 0.1 overs" },
+    ];
+    const text = read({ match }, { ask: { answers } });
+    expect(text).toContain("Will it rain? I can only answer from this match. Top scorer? A has the most runs, 4 from 1 ball. From the first innings, up to 0.1 overs .".replace(" .", "."));
+  });
+
+  it("does not show an answer about an earlier match", () => {
+    const match = played(4);
+    const answers = [{ id: 1, round: match.round - 1, question: "Top scorer?", answer: "Someone else.", from: "both innings" }];
+    expect(read({ match }, { ask: { answers } })).not.toContain("Someone else.");
+  });
+
+  it("shows a question as text, never as HTML", () => {
+    expect(draw({ match: played(4) }, { ask: { asking: "<img src=x onerror=alert(1)>" } })).not.toContain("<img");
   });
 });
 

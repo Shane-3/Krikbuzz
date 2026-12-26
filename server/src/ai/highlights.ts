@@ -21,18 +21,21 @@ export interface Draft {
 /** What comes after an innings: the other side has to chase, or the match is over. */
 export type After = { chaser: string } | { result: string };
 
-/** The summary of a finished innings, and then its three highlights (G2). */
-export function inningsDrafts(story: InningsStory, team: string, after: After): readonly [Draft, Draft, Draft, Draft] {
-  return [summary(story, team, after), ...highlights(story)];
+/** What is said about a finished innings (G2). The score needs no AI, so only the highlights are drafts. */
+export interface InningsText {
+  summary: string;
+  highlights: readonly [Draft, Draft, Draft];
 }
 
-function summary({ state }: InningsStory, team: string, after: After): Draft {
+export function describeInnings(story: InningsStory, team: string, after: After): InningsText {
+  return { summary: summaryOf(story, team, after), highlights: highlights(story) };
+}
+
+function summaryOf({ state }: InningsStory, team: string, after: After): string {
   const { runs, wickets, legalBalls } = state;
-  const allOut = inningsEnd(state) === "all_out";
-  const innings = allOut ? "{team} were all out for {score} in {overs}." : "{team} made {score} in {overs}.";
-  const values = { team, score: allOut ? count(runs, "run") : `${String(runs)} for ${String(wickets)}`, overs: oversOf(legalBalls) };
-  if ("result" in after) return { about: "the end of the match, and what the side batting second made", text: `{result}. ${innings}`, values: { ...values, result: after.result } };
-  return { about: "the end of the first innings, and what the other side now needs", text: `${innings} {chase}.`, values: { ...values, chase: `${after.chaser} need ${count(runs + 1, "run")} to win` } };
+  const score = inningsEnd(state) === "all_out" ? `were all out for ${count(runs, "run")}` : `made ${String(runs)} for ${String(wickets)}`;
+  const innings = `${team} ${score} in ${oversOf(legalBalls)}.`;
+  return "result" in after ? `${after.result}. ${innings}` : `${innings} ${after.chaser} need ${count(runs + 1, "run")} to win.`;
 }
 
 function highlights({ state, stands, overs }: InningsStory): [Draft, Draft, Draft] {
@@ -75,7 +78,7 @@ export function fill(text: string, values: Draft["values"]): string {
 /** The words of an AI with the facts filled in, or null if it did anything but reword the draft. */
 export function reworded(text: string, draft: Draft): string | null {
   const slots = (of: string) => (of.match(/\{\w+\}/g) ?? []).sort().join();
-  // Two slots side by side are two sentences run together: "Mariners won by 9 wickets Mariners made 177".
+  // Two slots side by side are two facts run together: "took 3 wickets 24 runs".
   if (slots(text) !== slots(draft.text) || !/[.!]$/.test(text) || /\}\s*\{/.test(text)) return null;
   const filled = fill(text, draft.values);
   // No number is allowed beside the slots, and no name either.

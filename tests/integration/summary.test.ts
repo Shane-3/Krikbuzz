@@ -82,7 +82,8 @@ describe("the summary of an innings (G2)", () => {
     const [worded, plain] = told;
     if (worded === undefined || plain === undefined) throw new Error("two summaries expected");
     expect([worded.source, plain.source]).toEqual(["live", "template"]);
-    expect(worded.summary).toMatch(/^What a day, Mariners made \d+/);
+    expect(worded.summary).toBe(plain.summary);
+    for (const highlight of worded.highlights) expect(highlight).toMatch(/^What a day, /);
     expect(numbersOf(worded)).toEqual(numbersOf(plain));
     expect(gemini.calls).toHaveLength(1);
     expect(gemini.calls[0]?.body).toMatchObject({ model: "gemini-3.5-flash-lite", store: false });
@@ -90,9 +91,10 @@ describe("the summary of an innings (G2)", () => {
 
   it.each([
     ["one line is not true to its facts", writing((input) => sentences(input).map((line, i) => (i === 2 ? `${line} He has 100 wickets.` : line)).join("\n"))],
-    ["there are four highlights", writing((input) => [...sentences(input), "What a match."].join("\n"))],
-    ["there are two highlights", writing((input) => sentences(input).slice(0, 3).join("\n"))],
+    ["there are four highlights", writing((input) => [...sentences(input).map((line) => `Well, ${line}`), "What a match."].join("\n"))],
+    ["there are two highlights", writing((input) => sentences(input).slice(0, 2).map((line) => `What a day, ${line}`).join("\n"))],
     ["two lines have changed places", writing((input) => sentences(input).toReversed().join("\n"))],
+    ["nothing was reworded, because an AI then worded nothing", writing((input) => sentences(input).join("\n"))],
     ["the text was cut short", writing("What a", "incomplete")],
     ["the text is empty", writing("")],
     ["it is an error", (_call, res) => res.writeHead(429).end("{}")],

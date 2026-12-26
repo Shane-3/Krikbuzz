@@ -234,11 +234,11 @@ Check the real figures for your own project in AI Studio before relying on them.
 
 ### Innings summary
 
-1. **Code** chooses three highlights from the stored balls: the best batter, the best bowler, and the biggest stand if it is 50 or more, otherwise the most expensive over. With the summary they make four sentences with slots, such as `{bowler} took {wickets} for {runs} in {overs}.`
-2. **Live.** If a fan is connected and budget remains (`AI_SUMMARY_DAILY`, 80 calls a day), `gemini-3.5-flash-lite` gets those sentences, without the facts, and 6 seconds to reword them. Every slot must come back exactly once, and beside the slots there may be no number and no name. Code then fills the slots. "24 runs" is one slot with its unit, so slots that change places cannot make a false sentence that sounds right.
-3. **Template.** If one line fails, or no answer comes, the four sentences are sent as code wrote them.
+1. **Code** chooses three highlights from the stored balls: the best batter, the best bowler, and the biggest stand if it is 50 or more, otherwise the most expensive over. It writes the summary, which is the score with what is needed or who won, and a sentence with slots for each highlight, such as `{bowler} took {wickets} for {runs} in {overs}.`
+2. **Live.** If a fan is connected and budget remains (`AI_SUMMARY_DAILY`, 80 calls a day), `gemini-3.5-flash-lite` gets the three sentences, without the facts, and 6 seconds to reword them. Every slot must come back exactly once, and beside the slots there may be no number and no name. Code then fills the slots. "24 runs" is one slot with its unit, so slots that change places cannot make a false sentence that sounds right.
+3. **Template.** If one line fails, no answer comes, or the AI changed nothing, the sentences of code are sent and labelled as such.
 
-`bowlNext` calls `onInningsEnd` after the last ball is sent and does not wait for it. If the app stops in between, a check every 15 s makes up for it with the template. On 26 December, 11 of the 12 answers for simulated innings passed the check; `npm run eval -- summary` measures it again.
+`bowlNext` calls `onInningsEnd` after the last ball is sent and does not wait for it. If the app stops in between, a check every 15 s makes up for it with the template. On 26 December, all 27 answers in two runs over 14 simulated innings passed the check, and one call met an error of Google; `npm run eval -- summary` measures it again.
 
 ### How the AI is stopped from inventing numbers
 

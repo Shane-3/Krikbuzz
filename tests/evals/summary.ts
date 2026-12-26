@@ -1,6 +1,6 @@
 import { deliveryOf, describeResult, matchResult, storyOf } from "@krikbuzz/shared";
 import { createWriter } from "../../server/src/ai/gemini.js";
-import { inningsDrafts, reworded } from "../../server/src/ai/highlights.js";
+import { describeInnings, reworded } from "../../server/src/ai/highlights.js";
 import { SUMMARY_INSTRUCTIONS, SUMMARY_WRITER, summaryInput, wordsOf } from "../../server/src/ai/summary.js";
 import { simulatedBalls } from "../../server/src/ai/test-balls.js";
 import { teamsForRound } from "../../server/src/match/rounds.js";
@@ -10,7 +10,7 @@ const MATCHES = 7;
 /** Under this, most fans would read the plain sentences, and the call would not be worth making. */
 const TARGET = 0.7;
 
-/** Asks the real AI to word the summaries of simulated innings, and shows what the check accepts and why it refuses the rest. */
+/** Asks the real AI to word the highlights of simulated innings, and shows what the check accepts and why it refuses the rest. */
 export async function evalSummary({ apiKey }: { apiKey: string }): Promise<boolean> {
   const write = createWriter({ apiKey, ...SUMMARY_WRITER });
   const balls = simulatedBalls(2026, (MATCHES + 2) * 239);
@@ -19,7 +19,7 @@ export async function evalSummary({ apiKey }: { apiKey: string }): Promise<boole
     const [first, chase] = teamsForRound(round);
     const one = storyOf(of(1));
     const two = storyOf(of(2), one.state.runs + 1);
-    return [inningsDrafts(one, first.name, { chaser: chase.name }), inningsDrafts(two, chase.name, { result: describeResult(matchResult(one.state, two.state), first.name, chase.name) })];
+    return [describeInnings(one, first.name, { chaser: chase.name }), describeInnings(two, chase.name, { result: describeResult(matchResult(one.state, two.state), first.name, chase.name) })].map(({ highlights }) => highlights);
   });
 
   let accepted = 0;
@@ -33,12 +33,12 @@ export async function evalSummary({ apiKey }: { apiKey: string }): Promise<boole
         const words = wordsOf(answer, drafts);
         if (words !== null) {
           accepted++;
-          console.log(`  ok       ${[words.summary, ...words.highlights].join(" | ")}`);
+          console.log(`  ok       ${words.highlights.join(" | ")}`);
           return;
         }
         const lines = answer.split(/\n+/);
         const bad = drafts.flatMap((draft, n) => (reworded((lines[n] ?? "").trim(), draft) === null ? [lines[n] ?? "(no line)"] : []));
-        console.log(`  REFUSED  ${bad.join(" | ") || answer}`);
+        console.log(`  REFUSED  ${bad.join(" | ") || `nothing reworded, or not three lines: ${answer}`}`);
       }),
     );
   }

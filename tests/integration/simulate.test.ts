@@ -164,12 +164,15 @@ describe("beside the live match", () => {
     try {
       await waitFor("the leader", () => byLeader.length > 2);
       const others = await Promise.all(["Bala", "Chitra", "Dev"].map((name) => newAdmin(db.pool, name)));
-      const start = byLeader.length;
-      const answers = await Promise.all([admin, ...others].flatMap((who) => Array.from({ length: 5 }, () => simulate(who, { count: 6 }))));
+      const answers: Answer[] = [];
+      for (let batch = 0; batch < 5; batch++) {
+        // The leader bowls before every batch, so after each one it goes on from a match that others have moved. However fast the machine, they meet.
+        const seen = byLeader.length;
+        await waitFor("a ball of the leader", () => byLeader.length > seen);
+        answers.push(...(await Promise.all([admin, ...others].map((who) => simulate(who, { count: 6 })))));
+      }
       expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 200));
       const before = byLeader.length;
-      // Without this, the two could have taken turns and never met.
-      expect(before - start).toBeGreaterThan(3);
       await waitFor("the leader to go on", () => byLeader.length > before + 5);
       await live.stop();
 

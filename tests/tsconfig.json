@@ -6,5 +6,6 @@
     "tsBuildInfoFile": "../node_modules/.cache/tsc/tests.tsbuildinfo"
   },
   "include": ["**/*.ts"],
+  "exclude": ["e2e"],
   "references": [{ "path": "../shared" }, { "path": "../server" }]
 }

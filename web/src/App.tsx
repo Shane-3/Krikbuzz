@@ -4,6 +4,7 @@ import { createSession } from "./account/session.js";
 import { SignIn } from "./account/SignIn.js";
 import { WaitingPick } from "./account/WaitingPick.js";
 import { callApi } from "./api.js";
+import { createChat } from "./chat/chat.js";
 import { useMatchStream } from "./live/useMatchStream.js";
 import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
 import { createGame, type PickRequest } from "./play/game.js";
@@ -26,9 +27,11 @@ const session = createSession(
   callApi,
 );
 const game = createGame(MATCH_ID, session.call);
+const chat = createChat(MATCH_ID, session.call);
 
 function receive(event: MatchEvent): void {
   if (event.type === "leaderboard") game.receive(event);
+  if (event.type === "chat") chat.receive(event);
 }
 
 export function App() {
@@ -40,7 +43,9 @@ export function App() {
 
   // On the first load and after every break: unlike a ball, a lost message is not sent again.
   useEffect(() => {
-    if (live) void game.loadTable();
+    if (!live) return;
+    void game.loadTable();
+    void chat.load();
   }, [live]);
   useEffect(() => {
     if (live && userId !== undefined) void game.loadPicks();
@@ -58,6 +63,13 @@ export function App() {
     if (session.get() === null) setSheet({ pick });
   }
 
+  async function send(text: string): Promise<boolean> {
+    const sent = session.get() !== null && (await chat.send(text));
+    // The message stays in its box while the fan signs in.
+    if (session.get() === null) setSheet({ pick: null });
+    return sent;
+  }
+
   const actions: FanActions = {
     signIn: () => {
       setSheet({ pick: null });
@@ -65,10 +77,12 @@ export function App() {
     signOut: session.leave,
     pick: (pick) => void place(pick),
     reload: () => void game.loadTable(),
+    reloadChat: () => void chat.load(),
+    send,
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} actions={actions} />
       {sheet !== null && (
         <SignIn
           start={sheet.pick === null ? "login" : "signup"}

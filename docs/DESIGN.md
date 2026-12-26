@@ -212,7 +212,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 
 **Commentary** appears under its ball when ready. The row reserves one line from the start, so nothing jumps.
 
-**Chat** is plain rows: name, then text. No bubbles. A refused message stays in the box with the reason beneath it.
+**Chat** is plain rows: name, then text. No bubbles. A refused message stays in the box with the reason beneath it. The newest message comes first, like the balls, so a message appears right under the box it was written in. In the margin stands the ball it was sent after, such as 12.3: a fan can see what a shout was about. A line marks the first innings and what was said before this match. The box says that an AI checks messages.
 
 **Ask** opens with three real questions to tap. An answer has a "From" line saying which overs it was computed from.
 

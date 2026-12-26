@@ -33,7 +33,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
             aria-controls={`${id}-${name}-panel`}
             aria-selected={name === open}
             tabIndex={name === open ? 0 : -1}
-            className={`-mb-px h-12 min-w-11 border-b-3 font-[650] ${name === open ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`relative -mb-px h-12 border-b-3 before:absolute before:inset-y-0 before:-inset-x-2 font-[650] ${name === open ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}
             onClick={() => {
               setWanted(name);
             }}

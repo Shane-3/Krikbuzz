@@ -36,7 +36,7 @@ const BallRow = memo(function BallRow({ ball }: { ball: BallMessage }) {
     <li data-batting={battingSide(ball.round, ball.innings)} className="flex min-h-11 items-start gap-3 py-2">
       <span className="text-small w-9 shrink-0 pt-1 text-muted">{ballNumber(ball)}</span>
       <BallMark ball={ball} size="feed" />
-      <span className="pt-0.5">{describeBall(ball)}</span>
+      <span className="pt-0.5 text-pretty">{describeBall(ball)}</span>
     </li>
   );
 });

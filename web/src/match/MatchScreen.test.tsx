@@ -1,7 +1,8 @@
-import type { BallMessage, Bucket, LeaderboardEntry, Prediction } from "@krikbuzz/shared";
+import type { BallMessage, Bucket, ChatMessage, LeaderboardEntry, Prediction } from "@krikbuzz/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
+import type { ChatState } from "../chat/chat.js";
 import type { StreamState } from "../live/stream.js";
 import { bowler, snapshotOf, type What } from "../live/test-balls.js";
 import type { GameState } from "../play/game.js";
@@ -13,20 +14,22 @@ const matchOf = (balls: BallMessage[]) => fromSnapshot(snapshotOf(balls));
 const played = (...what: What[]) => matchOf(what.map(bowler()));
 
 const nothing = () => undefined;
-const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing };
+const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, send: () => Promise.resolve(true) };
 const meera = { id: "u1", name: "Meera" };
 
 interface Shown {
   user?: { id: string; name: string };
   game?: Partial<GameState>;
+  chat?: Partial<ChatState>;
 }
 
-function draw(state: Partial<StreamState>, { user, game }: Shown = {}): string {
+function draw(state: Partial<StreamState>, { user, game, chat }: Shown = {}): string {
   return renderToStaticMarkup(
     <MatchScreen
       state={{ status: "live", match: null, caughtUp: 0, ...state }}
       user={user ?? null}
       game={{ picks: [], table: [], tableFailed: false, sending: false, problem: null, ...game }}
+      chat={{ messages: [], status: "ready", sending: false, problem: null, waitS: 0, ...chat }}
       actions={actions}
     />,
   );
@@ -120,7 +123,7 @@ describe("the bands on the wall (M4)", () => {
     const shown = { user: meera, game: { picks: [pick(1, "6-10")] } };
     const html = draw({ match: played(4, 1) }, shown);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(3);
+    expect(html.match(/role="radio"[^>]+aria-disabled="true"/g)).toHaveLength(3);
     expect(read({ match: played(4, 1) }, shown)).toContain("6-10 Your pick");
   });
 
@@ -137,7 +140,7 @@ describe("the bands on the wall (M4)", () => {
   });
 
   it("cannot be used while there is no connection", () => {
-    expect(draw({ status: "offline", match: played(4, 1) }).match(/aria-disabled="true"/g)).toHaveLength(3);
+    expect(draw({ status: "offline", match: played(4, 1) }).match(/role="radio"[^>]+aria-disabled="true"/g)).toHaveLength(3);
   });
 
   it("say why a pick was not taken", () => {
@@ -167,6 +170,37 @@ describe("the points table (M4.5, M7.2)", () => {
 
   it("stays as it was when a later load fails", () => {
     expect(read({ match }, { game: { table: many, tableFailed: true } })).toContain("Fan u1");
+  });
+});
+
+describe("chat (M5, M7.2)", () => {
+  const says = (id: number, text: string, ts = "2026-12-26T10:00:00.000Z"): ChatMessage => ({ type: "chat", id, matchId: "demo", userId: "u1", name: "Meera", text, ts });
+  const match = played(4, 1);
+
+  it("shows text as text, never as HTML (M5.6)", () => {
+    const evil = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
+    const html = draw({ match }, { chat: { messages: [{ ...says(1, evil), name: "<b>Meera</b>" }] } });
+    expect(html).not.toMatch(/<img|<script|<b>Meera/);
+    expect(html).toContain("&lt;img src=x onerror=");
+    expect(html).toContain("&lt;b&gt;Meera&lt;/b&gt;");
+  });
+
+  it("gives each message the ball it was sent after", () => {
+    const messages = [says(2, "What a start"), says(1, "Hello all", "2026-12-26T09:00:00.000Z")];
+    expect(read({ match }, { chat: { messages } })).toMatch(/0\.2 Meera What a start Before this match Meera Hello all/);
+  });
+
+  it("says that an AI checks the messages", () => {
+    expect(read({ match })).toContain("An AI checks messages before they are sent.");
+  });
+
+  it.each([
+    ["empty", {}, "No messages in this match yet. Say who you are backing."],
+    ["loading", { status: "loading" }, "Loading the chat."],
+    ["not loaded", { status: "failed" }, "The chat did not load. Try again"],
+    ["refused", { problem: "This was not sent because it reads as abuse. Edit it and try again." }, "This was not sent because it reads as abuse."],
+  ] as const)("%s", (_name, chat, words) => {
+    expect(read({ match }, { chat })).toContain(words);
   });
 });
 

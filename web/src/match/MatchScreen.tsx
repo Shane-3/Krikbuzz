@@ -1,5 +1,7 @@
 import { formatOvers } from "@krikbuzz/shared";
 import type { SignedIn } from "../account/session.js";
+import type { ChatState } from "../chat/chat.js";
+import { ChatPanel } from "../chat/ChatPanel.js";
 import { sideBatting, type LiveMatch } from "../live/match.js";
 import type { StreamState } from "../live/stream.js";
 import type { GameState, PickRequest } from "../play/game.js";
@@ -20,16 +22,19 @@ export interface FanActions {
   signOut: () => void;
   pick: (pick: PickRequest) => void;
   reload: () => void;
+  reloadChat: () => void;
+  send: (text: string) => Promise<boolean>;
 }
 
 interface MatchScreenProps {
   state: StreamState;
   user: SignedIn["user"] | null;
   game: GameState;
+  chat: ChatState;
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
@@ -65,7 +70,7 @@ export function MatchScreen({ state, user, game, actions }: MatchScreenProps) {
             </p>
             {wide && (
               <section aria-labelledby="points" className="mt-6">
-                <h2 id="points" className="text-heading">
+                <h2 id="points" className="text-heading mb-2">
                   Points table
                 </h2>
                 {points}
@@ -77,6 +82,7 @@ export function MatchScreen({ state, user, game, actions }: MatchScreenProps) {
               label="Match"
               tabs={[
                 { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} /> },
+                { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
               ]}
             />

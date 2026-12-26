@@ -136,4 +136,31 @@ test.describe("on a phone, with the score fixed at the top", () => {
     await expect(balls).toBeFocused();
     expect(await focused(page)).toEqual({ name: "Balls", faults: [] });
   });
+
+  test("the score goes when the page is back at the top, even if it left and came back in one moment (M7.3)", async ({ page }) => {
+    await page.addInitScript(() => {
+      // The browser may report several changes in one call, oldest first. How often depends on how busy the phone is.
+      window.IntersectionObserver = class extends IntersectionObserver {
+        constructor(callback: IntersectionObserverCallback) {
+          super((entries, observer) => {
+            callback(entries, observer);
+            // Only after the first report of the browser itself, which would put right what this one does.
+            Object.assign(window, {
+              leaveAndComeBack: () => {
+                const change = (isIntersecting: boolean, top: number) => ({ isIntersecting, boundingClientRect: { top } }) as IntersectionObserverEntry;
+                callback([change(false, -200), change(true, 100)], observer);
+              },
+            });
+          });
+        }
+      };
+    });
+    await openMatch(page);
+    await page.waitForFunction(() => "leaveAndComeBack" in window);
+    await page.evaluate(() => {
+      (window as unknown as { leaveAndComeBack: () => void }).leaveAndComeBack();
+    });
+    await page.waitForTimeout(200);
+    await expect(page.locator("[aria-hidden=true].fixed")).toHaveCount(0);
+  });
 });

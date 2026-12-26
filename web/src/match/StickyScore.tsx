@@ -8,7 +8,9 @@ export function StickyScore({ match, quiet, children }: { match: LiveMatch | nul
   const [gone, setGone] = useState(false);
   useEffect(() => {
     if (full.current === null) return;
-    const watcher = new IntersectionObserver(([entry]) => {
+    const watcher = new IntersectionObserver((entries) => {
+      // A busy phone reports several changes in one call. Only the last says where the score is now.
+      const entry = entries.at(-1);
       setGone(entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0);
     });
     watcher.observe(full.current);

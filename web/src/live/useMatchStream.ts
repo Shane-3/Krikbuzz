@@ -1,18 +1,21 @@
-import type { MatchSnapshot } from "@krikbuzz/shared";
+import type { MatchEvent, MatchSnapshot } from "@krikbuzz/shared";
 import { useEffect, useState } from "react";
 import { createStream, type Connection, type StreamOptions, type StreamState } from "./stream.js";
 
 const LOAD_LIMIT_MS = 10_000;
 const FIRST: StreamState = { status: "loading", match: null, caughtUp: 0 };
 
-/** The live match for a component. The work is in stream.ts; this ties it to the browser and to React. */
-export function useMatchStream(matchId: string): StreamState {
+/**
+ * The live match for a component. The work is in stream.ts; this ties it to the browser and to React.
+ * `onEvent` must stay the same function, because a new one starts the connection again.
+ */
+export function useMatchStream(matchId: string, onEvent: (event: MatchEvent) => void): StreamState {
   const [state, setState] = useState(FIRST);
   useEffect(() => {
     const stream = createStream({
       fetchSnapshot: () => fetchSnapshot(matchId),
       connect: (since, handlers) => connect(matchId, since, handlers),
-      onEvent: () => undefined,
+      onEvent,
     });
     stream.subscribe(() => {
       setState(stream.get());
@@ -28,7 +31,7 @@ export function useMatchStream(matchId: string): StreamState {
       removeEventListener("offline", followNetwork);
       stream.close();
     };
-  }, [matchId]);
+  }, [matchId, onEvent]);
   return state;
 }
 

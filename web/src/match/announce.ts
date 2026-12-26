@@ -1,13 +1,14 @@
-import { BALLS_PER_OVER, surname, type WicketKind } from "@krikbuzz/shared";
+import { BALLS_PER_OVER, inningsEnd, surname, type Prediction, type WicketKind } from "@krikbuzz/shared";
 import { sideBatting, type LiveMatch } from "../live/match.js";
+import { freshPick, resultWords } from "../play/overs.js";
 
 const OUT: Record<WicketKind, string> = { bowled: "bowled", caught: "caught", lbw: "lbw", run_out: "run out", stumped: "stumped" };
 
 /**
- * What a screen reader hears after a ball: wickets, fours, sixes and over ends, in whole sentences.
+ * What a screen reader hears after a ball: wickets, fours, sixes, over ends and what a pick gave, in whole sentences.
  * Null for the rest, because a sentence every 2.5 seconds would leave no room for anything else.
  */
-export function announcement(match: LiveMatch): string | null {
+export function announcement(match: LiveMatch, picks: readonly Prediction[]): string | null {
   const ball = match.balls.at(-1);
   if (ball === undefined) return null;
   const { state } = match.current;
@@ -15,9 +16,13 @@ export function announcement(match: LiveMatch): string | null {
   const said: string[] = [];
   if (ball.wicket !== null) said.push(`Wicket. ${surname(ball.wicket.playerOut)} ${OUT[ball.wicket.kind]} for ${runsOf(ball.wicket.playerOut)}.`);
   else if (ball.runs.bat === 4 || ball.runs.bat === 6) said.push(`${ball.runs.bat === 4 ? "Four" : "Six"}. ${surname(ball.batter)} has ${runsOf(ball.batter)}.`);
-  if (ball.legal && state.legalBalls % BALLS_PER_OVER === 0) {
+  const overDone = ball.legal && state.legalBalls % BALLS_PER_OVER === 0;
+  if (overDone) {
     said.push(`End of over ${String(ball.over + 1)}, ${String(state.overRuns)} run${state.overRuns === 1 ? "" : "s"}.`);
   }
   if (said.length === 0) return null;
-  return [...said, `${match[sideBatting(match)]} ${String(state.runs)} for ${String(state.wickets)}.`].join(" ");
+  said.push(`${match[sideBatting(match)]} ${String(state.runs)} for ${String(state.wickets)}.`);
+  const fresh = overDone || inningsEnd(state) !== null ? freshPick(picks, match) : null;
+  if (fresh !== null) said.push(resultWords(fresh.pick, fresh.outcome));
+  return said.join(" ");
 }

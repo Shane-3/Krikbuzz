@@ -8,12 +8,9 @@ export function BallFeed({ balls }: { balls: readonly BallMessage[] }) {
   const [all, setAll] = useState(false);
   const shown = (all ? balls : balls.slice(-SHOWN)).toReversed();
   return (
-    <section aria-labelledby="balls" className="mt-8 lg:mt-0">
-      <h2 id="balls" className="text-heading">
-        Ball by ball
-      </h2>
-      {balls.length === 0 && <p className="mt-2 text-muted">The first ball is on its way.</p>}
-      <ol className="mt-2">
+    <>
+      {balls.length === 0 && <p className="text-muted">The first ball is on its way.</p>}
+      <ol>
         {shown.map((ball) => (
           <BallRow key={ball.seq} ball={ball} />
         ))}
@@ -29,7 +26,7 @@ export function BallFeed({ balls }: { balls: readonly BallMessage[] }) {
           Show all {balls.length} balls of this match
         </button>
       )}
-    </section>
+    </>
   );
 }
 

@@ -120,9 +120,12 @@ One family: **Anek Latin**, from the Indian foundry Ek Type, under the open font
 |---|---|---|---|
 | Score | 72 px phone, 112 px desktop | 700 | 75 |
 | Figure (target, overs, points) | 28 px | 600 | 85 |
+| Name of the app | 28 px | 700 | 75 |
 | Heading | 20 px | 650 | 100 |
 | Body, commentary, chat | 16 px | 420 | 100 |
 | Small (times, axis) | 14 px | 480 | 100 |
+
+The name of the app is set in the same tall letters as the score, so the page has one voice at its top and no logo is needed.
 
 All numbers use `font-variant-numeric: tabular-nums`. The default figures have different widths, and a score that shifts sideways every 2.5 seconds is hard to read. Nothing is smaller than 14 px. Labels are in sentence case.
 
@@ -134,6 +137,7 @@ Phone, 390 px:
 
 ```
  Krikbuzz Live                     Sign in
+ Last match: Falcons won by 3 wickets
  Mariners batting, second innings
 
  96/3            12.3 overs
@@ -151,20 +155,22 @@ Phone, 390 px:
  || | || || || | | | | || |      |  0-5   |
   1        5         10          Over 14
                         Locks in 3 balls
+ Over 13 gave 8. You picked 6-10: 10 points.
 
- [ Balls ] [ Scorecard ] [ Chat ] [ Ask ]
+ [ Balls ] [ Scorecard ] [ Chat ] [ Points ] [ Ask ]
  12.3  Vettath drives through cover. Four.
  12.2  ...
 ```
 
 - **The score stays.** On scroll it shrinks to one 56 px line: `MAL 96/3  12.3`.
 - **The over wall** has 20 columns on a straight 0 to 20 run scale, 200 px high. The three bands are then about 55, 50 and 95 px tall, so all are easy to tap. An over above 20 runs is cut at the top with its number printed.
-- **The next over** is a wide column of about 96 px; other overs share the rest. When the over starts, the column narrows into place, and the pick stays as an outlined band that the bar grows into.
-- **Desktop, from 1024 px:** score and wall on the left (7 columns, fixed), balls or scorecard and chat on the right (5 columns). From 640 to 1023 px, use the phone order with wider columns.
+- **The next over** is a wide column of about 96 px; other overs share the rest. When the over starts, its own column opens beside the bands, and the pick stays there as an outlined band that the bar grows into. In the last over of the first innings the bands stand after over 20, for over 1 of the other side.
+- **One sentence below the wall** gives the last result, or else asks about the next over and gives the rules.
+- **Desktop, from 1024 px:** score and wall on the left (7 columns, fixed), with the first five of the points table below them; the tabs on the right (5 columns). From 640 to 1023 px, use the phone order with wider columns.
 
 ## Elevation and Depth
 
-Flat. The one shadow belongs to the sheet that opens over the page for sign in, because it really is on top.
+Flat. The one shadow belongs to the sheet that opens over the page for sign in, because it really is on top: `0 0 48px` of Ink at 28%. The sheet comes from the bottom edge on a phone and stands in the middle from 640 px.
 
 ## Shapes
 
@@ -200,7 +206,9 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 | Wide, no-ball, bye, leg bye | Dashed outline, `wd`, `nb`, `b`, `lb` with runs |
 | Byes or leg byes off a no-ball | Dashed outline, `nb`, with `2b` or `2lb` beneath |
 
-**Prediction column** states: open (three bands, "Locks in 3 balls"), picked (chosen band outlined 3 px, "Your pick: 6-10"), locked (narrow, bar growing), scored (`+10`, `+3` or `0` under the bar), not bowled. Signed out, tapping a band opens sign in and then keeps the pick if the over is still open.
+**Prediction column** states: open (three bands, "Locks in 3 balls"), picked (chosen band outlined 3 px, "Your pick: 6-10"), locked (narrow, bar growing), scored (`+10`, `+3` or `0` under the bar; on a phone only the latest, because two would touch), not bowled. Signed out, tapping a band opens sign in and then keeps the pick if the over is still open. The sheet shows that pick and how many balls are left before it locks.
+
+**Points table** is the leaderboard, under the name fans know from every tournament. It shows place, fan, overs predicted and points. The row of the fan is in Screen, and is there from any place, however far down.
 
 **Commentary** appears under its ball when ready. The row reserves one line from the start, so nothing jumps.
 

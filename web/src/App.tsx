@@ -1,9 +1,90 @@
+import type { MatchEvent } from "@krikbuzz/shared";
+import { useEffect, useState } from "react";
+import { createSession } from "./account/session.js";
+import { SignIn } from "./account/SignIn.js";
+import { WaitingPick } from "./account/WaitingPick.js";
+import { callApi } from "./api.js";
 import { useMatchStream } from "./live/useMatchStream.js";
-import { MatchScreen } from "./match/MatchScreen.js";
+import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
+import { createGame, type PickRequest } from "./play/game.js";
+import { useStore } from "./store.js";
 
 /** The match that never stops (PRD). */
 const MATCH_ID = "demo";
 
+// Each is a function, because with cookies blocked even naming localStorage throws, and session.ts catches it.
+const session = createSession(
+  {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => {
+      localStorage.setItem(key, value);
+    },
+    removeItem: (key) => {
+      localStorage.removeItem(key);
+    },
+  },
+  callApi,
+);
+const game = createGame(MATCH_ID, session.call);
+
+function receive(event: MatchEvent): void {
+  if (event.type === "leaderboard") game.receive(event);
+}
+
 export function App() {
-  return <MatchScreen state={useMatchStream(MATCH_ID)} />;
+  const state = useMatchStream(MATCH_ID, receive);
+  const signedIn = useStore(session);
+  const [sheet, setSheet] = useState<{ pick: PickRequest | null } | null>(null);
+  const live = state.status === "live";
+  const userId = signedIn?.user.id;
+
+  // On the first load and after every break: unlike a ball, a lost message is not sent again.
+  useEffect(() => {
+    if (live) void game.loadTable();
+  }, [live]);
+  useEffect(() => {
+    if (live && userId !== undefined) void game.loadPicks();
+  }, [live, userId]);
+  useEffect(
+    () => () => {
+      if (userId !== undefined) game.forgetPicks();
+    },
+    [userId],
+  );
+
+  async function place(pick: PickRequest): Promise<void> {
+    if (session.get() !== null) await game.place(pick);
+    // Signed out, or the token has just ended.
+    if (session.get() === null) setSheet({ pick });
+  }
+
+  const actions: FanActions = {
+    signIn: () => {
+      setSheet({ pick: null });
+    },
+    signOut: session.leave,
+    pick: (pick) => void place(pick),
+    reload: () => void game.loadTable(),
+  };
+  return (
+    <>
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} actions={actions} />
+      {sheet !== null && (
+        <SignIn
+          start={sheet.pick === null ? "login" : "signup"}
+          session={session}
+          onClose={() => {
+            setSheet(null);
+          }}
+          onDone={() => {
+            setSheet(null);
+            // Sent even if the over looks closed: the database decides, and its answer says why.
+            if (sheet.pick !== null) void place(sheet.pick);
+          }}
+        >
+          {sheet.pick !== null && <WaitingPick pick={sheet.pick} match={state.match} />}
+        </SignIn>
+      )}
+    </>
+  );
 }

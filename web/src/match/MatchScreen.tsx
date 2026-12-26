@@ -1,6 +1,10 @@
 import { formatOvers } from "@krikbuzz/shared";
+import type { SignedIn } from "../account/session.js";
 import { sideBatting, type LiveMatch } from "../live/match.js";
 import type { StreamState } from "../live/stream.js";
+import type { GameState, PickRequest } from "../play/game.js";
+import { gameLine, nextOver } from "../play/overs.js";
+import { PointsTable } from "../play/PointsTable.js";
 import { announcement } from "./announce.js";
 import { BallFeed } from "./BallFeed.js";
 import { OverStrip } from "./OverStrip.js";
@@ -8,24 +12,45 @@ import { OverWall } from "./OverWall.js";
 import { Players } from "./Players.js";
 import { Score } from "./Score.js";
 import { StickyScore } from "./StickyScore.js";
+import { Tabs } from "./Tabs.js";
+import { useWide } from "./useWide.js";
 
-export function MatchScreen({ state }: { state: StreamState }) {
+export interface FanActions {
+  signIn: () => void;
+  signOut: () => void;
+  pick: (pick: PickRequest) => void;
+  reload: () => void;
+}
+
+interface MatchScreenProps {
+  state: StreamState;
+  user: SignedIn["user"] | null;
+  game: GameState;
+  actions: FanActions;
+}
+
+export function MatchScreen({ state, user, game, actions }: MatchScreenProps) {
   const { match, status } = state;
+  const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
+  const picks = game.picks.filter((pick) => pick.round === match?.round);
+  const next = match === null ? null : nextOver(match);
+  const points = (
+    <PointsTable game={game} userId={user?.id ?? null} nextOver={next === null ? null : `over ${String(next.over + 1)}`} rows={wide ? 5 : 20} onReload={actions.reload} />
+  );
   return (
     <div data-batting={match === null ? "home" : sideBatting(match)} className="mx-auto max-w-[1200px] px-4 pb-10 lg:px-8">
-      <header className="flex h-14 items-center">
-        <h1 className="text-heading">Krikbuzz Live</h1>
-      </header>
+      <Header user={user} actions={actions} />
       {/* One polite region for the page. It is always here, because a region added with its text is often not read. */}
       <p aria-live="polite" className="sr-only">
-        {match !== null && status === "live" ? announcement(match) : null}
+        {match !== null && status === "live" ? announcement(match, picks) : null}
       </p>
       {status === "not_found" ? (
         <p>There is no match here.</p>
       ) : (
         <main className="lg:grid lg:grid-cols-12 lg:gap-x-10">
-          <div className="lg:sticky lg:top-0 lg:col-span-7 lg:self-start">
+          {/* It stays in view beside the balls, but only in a window that is high enough to show all of it. */}
+          <div className="lg:col-span-7 lg:self-start lg:[@media(min-height:860px)]:sticky lg:[@media(min-height:860px)]:top-0">
             <Notice state={state} />
             <StickyScore match={match} quiet={quiet}>
               <p>{match === null ? <span className="text-muted">{titleWithout(status)}</span> : title(match)}</p>
@@ -33,12 +58,53 @@ export function MatchScreen({ state }: { state: StreamState }) {
             </StickyScore>
             {match !== null && <Players match={match} />}
             <OverStrip match={match} />
-            <OverWall innings={match?.current ?? null} />
+            <OverWall match={match} picks={picks} disabled={quiet || game.sending} onPick={actions.pick} />
+            {/* Two lines on a phone, kept free, so the tabs below do not move. */}
+            <p role="status" className="mt-2 min-h-12 lg:min-h-6">
+              {game.problem !== null ? <span className="text-leather">{game.problem}</span> : match === null ? null : gameLine(match, picks)}
+            </p>
+            {wide && (
+              <section aria-labelledby="points" className="mt-6">
+                <h2 id="points" className="text-heading">
+                  Points table
+                </h2>
+                {points}
+              </section>
+            )}
           </div>
-          <div className="lg:col-span-5">{match !== null && <BallFeed key={match.round} balls={match.balls} />}</div>
+          <div className="mt-4 lg:col-span-5 lg:mt-0">
+            <Tabs
+              label="Match"
+              tabs={[
+                { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} /> },
+                ...(wide ? [] : [{ name: "Points", panel: points }]),
+              ]}
+            />
+          </div>
         </main>
       )}
     </div>
+  );
+}
+
+function Header({ user, actions }: { user: SignedIn["user"] | null; actions: FanActions }) {
+  const button = "-mr-3 h-12 shrink-0 px-3 font-[650]";
+  return (
+    <header className="flex h-16 items-center justify-between gap-4">
+      <h1 className="text-figure shrink-0 font-[700] font-stretch-75%">Krikbuzz Live</h1>
+      {user === null ? (
+        <button type="button" className={button} onClick={actions.signIn}>
+          Sign in
+        </button>
+      ) : (
+        <p className="flex min-w-0 items-center gap-2">
+          <bdi className="truncate text-muted">{user.name}</bdi>{" "}
+          <button type="button" className={button} onClick={actions.signOut}>
+            Sign out
+          </button>
+        </p>
+      )}
+    </header>
   );
 }
 

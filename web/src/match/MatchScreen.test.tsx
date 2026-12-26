@@ -1,20 +1,40 @@
-import { ballMark } from "./BallMark.js";
-import type { BallMessage } from "@krikbuzz/shared";
+import type { BallMessage, Bucket, LeaderboardEntry, Prediction } from "@krikbuzz/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
 import type { StreamState } from "../live/stream.js";
 import { bowler, snapshotOf, type What } from "../live/test-balls.js";
+import type { GameState } from "../play/game.js";
 import { announcement } from "./announce.js";
-import { MatchScreen } from "./MatchScreen.js";
+import { ballMark } from "./BallMark.js";
+import { MatchScreen, type FanActions } from "./MatchScreen.js";
 
 const matchOf = (balls: BallMessage[]) => fromSnapshot(snapshotOf(balls));
 const played = (...what: What[]) => matchOf(what.map(bowler()));
 
+const nothing = () => undefined;
+const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing };
+const meera = { id: "u1", name: "Meera" };
+
+interface Shown {
+  user?: { id: string; name: string };
+  game?: Partial<GameState>;
+}
+
+function draw(state: Partial<StreamState>, { user, game }: Shown = {}): string {
+  return renderToStaticMarkup(
+    <MatchScreen
+      state={{ status: "live", match: null, caughtUp: 0, ...state }}
+      user={user ?? null}
+      game={{ picks: [], table: [], tableFailed: false, sending: false, problem: null, ...game }}
+      actions={actions}
+    />,
+  );
+}
+
 /** The page as a fan reads it: text only, one space between pieces. */
-function read(state: Partial<StreamState>): string {
-  const html = renderToStaticMarkup(<MatchScreen state={{ status: "live", match: null, caughtUp: 0, ...state }} />);
-  return html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+function read(state: Partial<StreamState>, shown?: Shown): string {
+  return draw(state, shown).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 }
 
 describe("what the match screen says", () => {
@@ -45,7 +65,7 @@ describe("what the match screen says", () => {
   });
 
   it("gives the overs as a table too, for those who cannot see the wall", () => {
-    const html = renderToStaticMarkup(<MatchScreen state={{ status: "live", match: played(4, 0, 0, 0, "W", 0, 6), caughtUp: 0 }} />);
+    const html = draw({ match: played(4, 0, 0, 0, "W", 0, 6) });
     expect(html).toContain("<td>4</td><td>1</td>");
     expect(html).toContain("<td>6</td><td>0</td>");
   });
@@ -59,7 +79,7 @@ describe("the colour of a side", () => {
   it("stays with the balls it batted after the innings changes", () => {
     const bowl = bowler();
     const match = matchOf([bowl(4), ...Array.from({ length: 10 }, () => bowl("W")), bowl(0)]);
-    const html = renderToStaticMarkup(<MatchScreen state={{ status: "live", match, caughtUp: 0 }} />);
+    const html = draw({ match });
     expect(html).toMatch(/^<div data-batting="away"/);
     expect(html.match(/<li data-batting="(home|away)"/g)).toEqual(['<li data-batting="away"', ...Array.from({ length: 11 }, () => '<li data-batting="home"')]);
   });
@@ -83,6 +103,79 @@ describe("the states of the match screen (M7.2)", () => {
   it("keeps the score on the screen while there is no connection", () => {
     expect(read({ status: "reconnecting", match })).toContain("5/0");
     expect(read({ status: "offline", match })).toContain("5/0");
+  });
+});
+
+const pick = (over: number, bucket: Bucket): Prediction => ({ id: over + 1, matchId: "demo", round: 1, innings: 1, over, bucket, status: "open", points: 0 });
+
+describe("the bands on the wall (M4)", () => {
+  it("are one radio group for the next over, with what each button does", () => {
+    const html = draw({ match: played(4, 1) });
+    expect(html).toContain('role="radiogroup" aria-label="Runs in over 2"');
+    expect(html.match(/aria-label="Predict [^"]+"/g)).toEqual(['aria-label="Predict 11+"', 'aria-label="Predict 6-10"', 'aria-label="Predict 0-5"']);
+    expect(read({ match: played(4, 1) })).toContain("Over 2 Locks in 4 balls");
+  });
+
+  it("show the pick in words and to a screen reader, and take no second one", () => {
+    const shown = { user: meera, game: { picks: [pick(1, "6-10")] } };
+    const html = draw({ match: played(4, 1) }, shown);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(3);
+    expect(read({ match: played(4, 1) }, shown)).toContain("6-10 Your pick");
+  });
+
+  it("do not carry a pick over from the round before", () => {
+    const old = { ...pick(1, "6-10"), round: 0 };
+    expect(read({ match: played(4, 1) }, { user: meera, game: { picks: [old] } })).not.toContain("Your pick");
+  });
+
+  it("put the points below the over, and in the table for a screen reader", () => {
+    const text = read({ match: played(4, 4, 0, 0, 0, 0, 1) }, { user: meera, game: { picks: [pick(0, "6-10")] } });
+    expect(text).toContain("+10");
+    expect(text).toContain("6-10, 10 points");
+    expect(text).toContain("Over 1 gave 8. You picked 6-10: 10 points.");
+  });
+
+  it("cannot be used while there is no connection", () => {
+    expect(draw({ status: "offline", match: played(4, 1) }).match(/aria-disabled="true"/g)).toHaveLength(3);
+  });
+
+  it("say why a pick was not taken", () => {
+    expect(read({ match: played(4) }, { user: meera, game: { problem: "Over 2 has started. Predict over 3." } })).toContain("Over 2 has started. Predict over 3.");
+  });
+});
+
+describe("the points table (M4.5, M7.2)", () => {
+  const row = (rank: number, id: string, points: number): LeaderboardEntry => ({ rank, userId: id, name: `Fan ${id}`, points, predictions: 2 });
+  const many = Array.from({ length: 30 }, (_, i) => row(i + 1, `u${String(i + 1)}`, 300 - i));
+  const match = played(4);
+
+  it("lists the best fans, and this fan even from far below", () => {
+    const text = read({ match }, { user: { id: "u25", name: "Fan u25" }, game: { table: many } });
+    expect(text).toContain("1 Fan u1 2 300");
+    expect(text).toContain("25 Fan u25 (you) 2 276");
+    expect(text).not.toContain("Fan u24");
+  });
+
+  it.each([
+    ["empty", { table: [] }, "Nobody has scored yet. Pick a band for over 2."],
+    ["loading", { table: null }, "Loading the points table."],
+    ["not loaded", { table: null, tableFailed: true }, "The points table did not load. Try again"],
+  ] as const)("%s", (_name, game, words) => {
+    expect(read({ match }, { game })).toContain(words);
+  });
+
+  it("stays as it was when a later load fails", () => {
+    expect(read({ match }, { game: { table: many, tableFailed: true } })).toContain("Fan u1");
+  });
+});
+
+describe("the account", () => {
+  it("offers sign in, or shows who is signed in", () => {
+    expect(read({ match: played(4) })).toContain("Sign in");
+    const text = read({ match: played(4) }, { user: meera });
+    expect(text).toContain("Meera Sign out");
+    expect(text).not.toContain("Sign in");
   });
 });
 
@@ -114,6 +207,11 @@ describe("what a screen reader hears (M7.4)", () => {
     ["the end of an over", [1, 0, 0, 0, 0, 2], "End of over 1, 3 runs. Mariners 3 for 0."],
     ["a four that ends an over", [0, 0, 0, 0, 0, 4], "Four. A has 4. End of over 1, 4 runs. Mariners 4 for 0."],
   ] as const)("%s", (_name, what, words) => {
-    expect(announcement(played(...what))).toBe(words);
+    expect(announcement(played(...what), [])).toBe(words);
+  });
+
+  it("the result of a pick, when its over ends", () => {
+    expect(announcement(played(1, 0, 0, 0, 0, 2), [pick(0, "0-5")])).toBe("End of over 1, 3 runs. Mariners 3 for 0. Over 1 gave 3. You picked 0-5: 10 points.");
+    expect(announcement(played(1, 0, 0, 0, 0, 2, 4), [pick(0, "0-5")])).toBe("Four. A has 5. Mariners 7 for 0.");
   });
 });

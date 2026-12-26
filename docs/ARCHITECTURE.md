@@ -88,8 +88,9 @@ server/src/
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
 web/src/       live/ (match.ts builds the match from balls with the shared engine; stream.ts loads, joins and
-               reconnects; useMatchStream.ts ties it to React), match/ (the screen), styles.css (the tokens);
-               chat/, ask/, auth/ to come. The server serves the built files itself, so page and API share one address
+               reconnects; useMatchStream.ts ties it to React), match/ (the screen), account/ (session.ts keeps
+               the token; the sign in sheet), play/ (overs.ts: which over is open and what a pick gave; game.ts:
+               picks and points table; the bands), api.ts, store.ts, styles.css (the tokens); ask/ to come. The server serves the built files itself, so page and API share one address
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 

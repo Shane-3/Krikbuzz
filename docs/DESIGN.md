@@ -210,7 +210,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 
 **Points table** is the leaderboard, under the name fans know from every tournament. It shows place, fan, overs predicted and points. The row of the fan is in Screen, and is there from any place, however far down.
 
-**Commentary** appears under its ball when ready. The row reserves one line from the start, so nothing jumps.
+**Commentary** appears under its ball when ready. The row reserves one line from the start, and two on the newest ball if an AI may write it, so nothing jumps. The facts of the ball come first in Screen ink; the commentary is the quieter second line. A line written by an AI for that ball is followed by a small "AI", and the end of the list says what that means.
 
 **Chat** is plain rows: name, then text. No bubbles. A refused message stays in the box with the reason beneath it. The newest message comes first, like the balls, so a message appears right under the box it was written in. In the margin stands the ball it was sent after, such as 12.3: a fan can see what a shout was about. A line marks the first innings and what was said before this match. The box says that an AI checks messages.
 

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
 import type { ChatState } from "../chat/chat.js";
+import type { Commentary } from "./commentary.js";
 import type { StreamState } from "../live/stream.js";
 import { bowler, snapshotOf, type What } from "../live/test-balls.js";
 import type { GameState } from "../play/game.js";
@@ -21,15 +22,17 @@ interface Shown {
   user?: { id: string; name: string };
   game?: Partial<GameState>;
   chat?: Partial<ChatState>;
+  lines?: ReturnType<Commentary["get"]>;
 }
 
-function draw(state: Partial<StreamState>, { user, game, chat }: Shown = {}): string {
+function draw(state: Partial<StreamState>, { user, game, chat, lines }: Shown = {}): string {
   return renderToStaticMarkup(
     <MatchScreen
       state={{ status: "live", match: null, caughtUp: 0, ...state }}
       user={user ?? null}
       game={{ picks: [], table: [], tableFailed: false, sending: false, problem: null, ...game }}
       chat={{ messages: [], status: "ready", sending: false, problem: null, waitS: 0, ...chat }}
+      lines={lines ?? new Map()}
       actions={actions}
     />,
   );
@@ -75,6 +78,29 @@ describe("what the match screen says", () => {
 
   it("lists the latest ball first, numbered as a scorer does", () => {
     expect(read({ match: played(1, "wd", 0, 0, 0, 0, 0) })).toMatch(/0\.6 .*0\.5 .*0\.2 .*0\.2 .*0\.1 /);
+  });
+});
+
+describe("the commentary", () => {
+  it("stands under its own ball, and says when an AI wrote it", () => {
+    const match = played(4, 6);
+    const [four, six] = match.balls.map(({ seq }) => seq);
+    const lines = new Map([
+      [four ?? 0, { text: "Timed, not hit.", ai: false }],
+      [six ?? 0, { text: "Out of here!", ai: true }],
+    ]);
+    expect(read({ match }, { lines })).toMatch(/0\.2 .*Six\. Out of here! AI .*0\.1 .*Four\. Timed, not hit\. AI marks/);
+  });
+
+  it("keeps its place free until it comes: two lines on the newest ball if an AI may write it, else one", () => {
+    const places = (...what: What[]) => draw({ match: played(...what) }).match(/min-h-(12|6) text-muted/g);
+    expect(places(1, 6, "W")).toEqual(["min-h-12 text-muted", "min-h-6 text-muted", "min-h-6 text-muted"]);
+    expect(places(6, 1)).toEqual(["min-h-6 text-muted", "min-h-6 text-muted"]);
+  });
+
+  it("is text and never HTML", () => {
+    const match = played(4);
+    expect(draw({ match }, { lines: new Map([[match.lastSeq, { text: "<b>x</b>", ai: true }]]) })).toContain("&lt;b&gt;x&lt;/b&gt;");
   });
 });
 

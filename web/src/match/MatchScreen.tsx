@@ -9,6 +9,7 @@ import { gameLine, nextOver } from "../play/overs.js";
 import { PointsTable } from "../play/PointsTable.js";
 import { announcement } from "./announce.js";
 import { BallFeed } from "./BallFeed.js";
+import type { Lines } from "./commentary.js";
 import { OverStrip } from "./OverStrip.js";
 import { OverWall } from "./OverWall.js";
 import { Players } from "./Players.js";
@@ -31,10 +32,11 @@ interface MatchScreenProps {
   user: SignedIn["user"] | null;
   game: GameState;
   chat: ChatState;
+  lines: Lines;
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, chat, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, lines, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
@@ -81,7 +83,7 @@ export function MatchScreen({ state, user, game, chat, actions }: MatchScreenPro
             <Tabs
               label="Match"
               tabs={[
-                { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} /> },
+                { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} lines={lines} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
               ]}

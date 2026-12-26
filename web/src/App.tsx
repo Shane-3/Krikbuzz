@@ -6,6 +6,7 @@ import { WaitingPick } from "./account/WaitingPick.js";
 import { callApi } from "./api.js";
 import { createChat } from "./chat/chat.js";
 import { useMatchStream } from "./live/useMatchStream.js";
+import { createCommentary } from "./match/commentary.js";
 import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
 import { createGame, type PickRequest } from "./play/game.js";
 import { useStore } from "./store.js";
@@ -28,10 +29,12 @@ const session = createSession(
 );
 const game = createGame(MATCH_ID, session.call);
 const chat = createChat(MATCH_ID, session.call);
+const commentary = createCommentary(MATCH_ID, callApi);
 
 function receive(event: MatchEvent): void {
   if (event.type === "leaderboard") game.receive(event);
   if (event.type === "chat") chat.receive(event);
+  if (event.type === "commentary") commentary.receive(event);
 }
 
 export function App() {
@@ -46,6 +49,7 @@ export function App() {
     if (!live) return;
     void game.loadTable();
     void chat.load();
+    void commentary.load();
   }, [live]);
   useEffect(() => {
     if (live && userId !== undefined) void game.loadPicks();
@@ -82,7 +86,7 @@ export function App() {
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} actions={actions} />
       {sheet !== null && (
         <SignIn
           start={sheet.pick === null ? "login" : "signup"}

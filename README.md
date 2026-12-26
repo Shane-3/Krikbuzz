@@ -1,6 +1,27 @@
 # Krikbuzz Live
 
-A real-time cricket match centre. Test logins and feature status will be added as each part is built.
+A real-time cricket match centre. Feature status will be added as each part is built.
+
+Live: https://16-4-133-124.sslip.io
+
+## Test logins
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `fan@krikbuzz.test` | `krikbuzz-fan-2026` |
+| Admin | `admin@krikbuzz.test` | `krikbuzz-admin-2026` |
+
+They exist on the live link only, and they are public on purpose. All that the admin can do beyond a fan is bowl: up to 6 balls a call and 30 a minute, with `POST /api/matches/demo/simulate` and a body such as `{"count": 1, "outcome": "wicket"}`. No route makes an admin. On your own machine, sign up on the page and then run:
+
+```bash
+docker compose exec postgres psql -U krikbuzz -d krikbuzz -c "UPDATE users SET role = 'admin' WHERE email = 'you@example.com'"
+```
+
+## Where the commentary comes from
+
+- **Most lines were written before the match.** 221 lines, written with an AI, are in `server/src/ai/bank.ts`. Code picks one for each ball and fills in the names.
+- **Wickets and sixes may get a line that Gemini writes for that ball**, while someone is watching and up to 400 a day. The page marks these lines "AI". A line with a name or number that is not in its ball is thrown away, and the ball gets a prepared line instead.
+- The database keeps the source of every line: `live`, `bank` or `template`.
 
 ## Setup
 
@@ -18,8 +39,6 @@ npm run dev               # the page on http://localhost:5173, the API on 3000 a
 Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
 
 ## Deployment
-
-Live: https://16-4-133-124.sslip.io
 
 One AWS server runs `deploy/compose.yml`: Caddy for HTTPS, two copies of the app, PostgreSQL, Redis and a daily backup. On a new server with Docker:
 
@@ -67,3 +86,4 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-26 | Web M7, part 2: sign in and predictions on screen (M1, M4, M7.2, part of M7.3) | Wrote failing tests, then the sign in sheet, the three bands on the over wall, the result of a pick read from the balls by the shared functions, and the points table; used the page in a real browser with mouse and keyboard, which showed that the focus was lost when the sheet closed and that the axis line had gaps | Asked for a design that does not look machine-made; approved keeping the token in localStorage and building without new packages |
 | 2026-12-26 | Web M7, part 3: chat on screen (M5.6, M7.2) | Wrote failing tests, then the chat panel with the ball each message was sent after, the countdown after too many messages, and loading what was missed during a break; sent HTML, abuse and too many messages through a real browser | Approved the plan and the order |
 | 2026-12-26 | Server M1.3: an admin bowls on demand (section 1) | Wrote failing tests, then `POST /api/matches/:id/simulate`; found that the leader lost a whole tick when someone else bowled between two of its own, a gap of up to 5 s: proved it with a test, then let the leader and an admin share one function that reads the match again and bowls at once | Approved the outcomes that can be asked for, 6 balls a call and 30 a minute |
+| 2026-12-26 | Commentary (M6.1 to M6.3, part of M6.7) | Wrote failing tests, then the 221 prepared lines, the check on names and numbers, the live lines from Gemini and their place under each ball; a planted bug showed that the test for M6.2 measured the average pace, which hides a stall, so it now measures the longest gap; added a Redis key so that Gemini is asked only while a fan is watching | Approved prepared lines for most balls and Gemini for wickets and sixes only, a cap of 400 a day and public test logins; the review of the prepared lines is still to do |

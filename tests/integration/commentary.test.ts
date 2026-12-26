@@ -1,0 +1,216 @@
+import type { CommentaryMessage, MatchEvent } from "@krikbuzz/shared";
+import pg from "pg";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createCommentator, type CommentatorOptions } from "../../server/src/ai/commentary.js";
+import { createWriter } from "../../server/src/ai/gemini.js";
+import { MIGRATIONS_DIR, migrate } from "../../server/src/db/migrate.js";
+import { startLive } from "../../server/src/match/live.js";
+import { startTestApp } from "./helpers/app.js";
+import { bowlBalls } from "./helpers/bowl-balls.js";
+import { connectFan } from "./helpers/fan.js";
+import { newAdmin } from "./helpers/fans.js";
+import { startFakeGemini, writing, type FakeGemini } from "./helpers/gemini.js";
+import { createTestDb, type TestDb } from "./helpers/test-db.js";
+import { waitFor } from "./helpers/wait.js";
+
+let db: TestDb;
+let gemini: FakeGemini;
+let told: CommentaryMessage[];
+let errors: unknown[];
+
+beforeEach(async () => {
+  db = await createTestDb();
+  await migrate(db.pool, MIGRATIONS_DIR);
+  gemini = await startFakeGemini();
+  gemini.reply = writing("What a moment.");
+  told = [];
+  errors = [];
+});
+afterEach(async () => {
+  await gemini.close();
+  await db.close();
+});
+
+function commentator(options: Partial<CommentatorOptions> = {}) {
+  return createCommentator({
+    pool: db.pool,
+    write: createWriter({ apiKey: "test-key", baseUrl: gemini.url, timeoutMs: 300 }),
+    watched: () => Promise.resolve(true),
+    dailyCap: 1_000,
+    tell: (event: MatchEvent) => {
+      if (event.type === "commentary") told.push(event);
+      return Promise.resolve();
+    },
+    onError: (error) => errors.push(error),
+    ...options,
+  });
+}
+
+const stored = async () =>
+  (await db.pool.query<{ seq: string; text: string; source: string }>("SELECT seq, text, source FROM commentary ORDER BY seq")).rows.map((row) => ({ ...row, seq: Number(row.seq) }));
+/** With this seed the first ball is a wicket or a six, and so are 14 of the first 60. */
+const EVENTFUL = 632;
+const isKey = (ball: { wicket: unknown; runs: { bat: number } }) => ball.wicket !== null || ball.runs.bat === 6;
+
+describe("one line for every ball (M6.1)", () => {
+  it("is stored and then sent, with the seq of its ball", async () => {
+    const { onBall } = commentator();
+    const balls = await bowlBalls(db.pool, 30);
+    for (const ball of balls) await onBall(ball);
+    expect((await stored()).map(({ seq }) => seq)).toEqual(balls.map(({ seq }) => seq));
+    expect(told.map(({ ballSeq, text, source }) => ({ seq: ballSeq, text, source }))).toEqual(await stored());
+    expect(told[0]).toMatchObject({ type: "commentary", matchId: "demo" });
+    expect(told[0]).not.toHaveProperty("seq");
+  });
+
+  it("is never two lines, although two instances may try", async () => {
+    const [ball] = await bowlBalls(db.pool, 1);
+    if (ball === undefined) throw new Error("no ball");
+    await Promise.all([commentator().onBall(ball), commentator().onBall(ball)]);
+    expect(told).toHaveLength(1);
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it("is made up for later, if the app stopped between a ball and its line", async () => {
+    const { onBall, fillGaps } = commentator();
+    const balls = await bowlBalls(db.pool, 20);
+    for (const ball of balls.slice(0, 15)) await onBall(ball);
+    await fillGaps("demo");
+    // The last five are only a moment old: another instance may be writing them now.
+    expect(await stored()).toHaveLength(15);
+    await db.pool.query("UPDATE balls SET created_at = now() - interval '1 minute'");
+    await fillGaps("demo");
+    expect(await stored()).toHaveLength(20);
+    expect((await stored()).slice(15).every(({ source }) => source === "bank")).toBe(true);
+  });
+});
+
+describe("what the AI writes", () => {
+  it("is asked for wickets and sixes only, and says so", async () => {
+    const { onBall } = commentator();
+    const balls = await bowlBalls(db.pool, 30, EVENTFUL);
+    for (const ball of balls) await onBall(ball);
+    const key = balls.filter(isKey).map(({ seq }) => seq);
+    expect(key.length).toBeGreaterThan(3);
+    expect(gemini.calls).toHaveLength(key.length);
+    expect((await stored()).filter(({ source }) => source === "live")).toEqual(key.map((seq) => ({ seq, text: "What a moment.", source: "live" })));
+  });
+
+  it("is sent the ball and no more, with the key in a header, and Google is told not to keep it", async () => {
+    const ball = (await bowlBalls(db.pool, 1, EVENTFUL)).find(isKey);
+    if (ball === undefined) throw new Error("no wicket or six");
+    await commentator().onBall(ball);
+    const [call] = gemini.calls;
+    expect(call?.url).toBe("/v1beta/interactions");
+    expect(call?.headers["x-goog-api-key"]).toBe("test-key");
+    expect(call?.body).toMatchObject({ model: "gemini-3.5-flash-lite", store: false });
+    expect(call?.body.input).toContain(ball.bowler.replace(/^.* /, ""));
+    expect(call?.body.input).not.toContain(ball.nonStriker.replace(/^.* /, ""));
+  });
+
+  it.each([
+    ["has a name that is not in the ball", writing("Kohli would be proud of that.")],
+    ["has a number that is not in the ball", writing("That takes the score to 187.")],
+    ["is too long for its row", writing("What a moment, ".repeat(10))],
+    ["was cut short", writing("What a", "incomplete")],
+    ["is empty", writing("")],
+    ["is an error", (_call, res) => res.writeHead(429).end("{}")],
+    ["is not JSON", (_call, res) => res.end("<html>")],
+    ["never comes", () => undefined],
+  ] satisfies [string, FakeGemini["reply"]][])("is replaced by a line of the bank if it %s", async (_what, reply) => {
+    gemini.reply = reply;
+    const ball = (await bowlBalls(db.pool, 1, EVENTFUL)).find(isKey);
+    if (ball === undefined) throw new Error("no wicket or six");
+    await commentator().onBall(ball);
+    expect(gemini.calls).toHaveLength(1);
+    expect(told).toMatchObject([{ ballSeq: ball.seq, source: "bank" }]);
+  });
+
+  it.each([
+    ["nobody is watching", { watched: () => Promise.resolve(false) }],
+    ["nobody knows if anyone is watching", { watched: () => Promise.reject(new Error("redis is down")) }],
+    ["there is no key", { write: null }],
+    ["the cap is 0", { dailyCap: 0 }],
+  ] satisfies [string, Partial<CommentatorOptions>][])("is not asked for when %s", async (_what, options) => {
+    const { onBall } = commentator(options);
+    for (const ball of await bowlBalls(db.pool, 5, EVENTFUL)) await onBall(ball);
+    expect(gemini.calls).toHaveLength(0);
+    expect(told).toHaveLength(5);
+    expect((await db.pool.query("SELECT 1 FROM ai_usage")).rowCount).toBe(0);
+  });
+
+  it("stops at the daily cap, which a restart does not reset (M6.7)", async () => {
+    const balls = (await bowlBalls(db.pool, 60, EVENTFUL)).filter(isKey);
+    expect(balls.length).toBeGreaterThan(8);
+    for (const ball of balls.slice(0, 4)) await commentator({ dailyCap: 5 }).onBall(ball);
+    for (const ball of balls.slice(4)) await commentator({ dailyCap: 5 }).onBall(ball);
+    expect(gemini.calls).toHaveLength(5);
+    expect(told).toHaveLength(balls.length);
+  });
+});
+
+describe("beside the live match", () => {
+  it("the feed keeps its speed when the AI never answers (M6.2)", { timeout: 20_000 }, async () => {
+    gemini.reply = () => undefined;
+    const { onBall } = commentator({ write: createWriter({ apiKey: "test-key", baseUrl: gemini.url, timeoutMs: 1_000 }) });
+    const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${db.schema}` });
+    const at: number[] = [];
+    const live = startLive({
+      pool,
+      newClient: () => new pg.Client({ connectionString: process.env.TEST_DATABASE_URL }),
+      matchId: "demo",
+      lockName: `simulator:${db.schema}`,
+      tickMs: 40,
+      electionMs: 20,
+      publish: () => void at.push(performance.now()),
+      onBall,
+      onError: (error) => errors.push(error),
+    });
+    try {
+      await waitFor("80 balls and three asks", () => at.length >= 80 && gemini.calls.length >= 3);
+      await live.stop();
+      // Not the average: the leader makes up for a stop, so that hides one. Giving up on an answer takes 1 s.
+      expect(Math.max(...at.slice(1).map((time, i) => time - (at[i] ?? 0)))).toBeLessThan(500);
+      await waitFor("every line", () => told.length === at.length);
+      expect(told.every(({ source }) => source === "bank")).toBe(true);
+    } finally {
+      await live.stop();
+      await pool.end();
+    }
+  });
+
+  it("an admin's ball gets its line too, and a page can read the lines of the match in play", async () => {
+    const app = await startTestApp(db.pool, { commentary: true });
+    try {
+      const admin = await newAdmin(db.pool, "Admin");
+      const fan = connectFan(app.url, "?matchId=demo&since=0");
+      await waitFor("hello", () => fan.messages.length > 0);
+      await fetch(`${app.url}/api/matches/demo/simulate`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${admin.token}` },
+        body: JSON.stringify({ count: 6 }),
+      });
+      const lines = () => fan.messages.filter((message) => message.type === "commentary");
+      await waitFor("the lines", () => lines().length === 6);
+      const answer = (await (await fetch(`${app.url}/api/matches/demo/commentary`)).json()) as unknown;
+      expect(answer).toEqual({ commentary: lines().toSorted((a, b) => a.ballSeq - b.ballSeq) });
+      expect((await fetch(`${app.url}/api/matches/nowhere/commentary`)).status).toBe(404);
+      await fan.close();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("only the match in play is read, not the ones before it", async () => {
+    const { onBall } = commentator({ write: null });
+    const balls = await bowlBalls(db.pool, 300);
+    for (const ball of balls) await onBall(ball);
+    const app = await startTestApp(db.pool);
+    try {
+      const { commentary } = (await (await fetch(`${app.url}/api/matches/demo/commentary`)).json()) as { commentary: CommentaryMessage[] };
+      expect(commentary.map(({ ballSeq }) => ballSeq)).toEqual(balls.filter(({ round }) => round === balls.at(-1)?.round).map(({ seq }) => seq));
+    } finally {
+      await app.close();
+    }
+  });
+});

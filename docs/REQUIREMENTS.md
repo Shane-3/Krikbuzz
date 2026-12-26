@@ -72,6 +72,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | `since` is missing | It counts as 0, on REST and on WebSocket |
 | `since` is ahead of the match | WebSocket sends `reset`, then every ball. It means the database was started again |
 | `since` is not a whole number | REST answers 400. WebSocket closes with 4400 |
+| What is in a commentary message? | `matchId`, `ballSeq`, `text` and `source`: `live` (an AI wrote it for this ball), `bank` (a line written before) or `template` (the bare facts) |
+| Where are the lines of earlier balls? | `GET /api/matches/:id/commentary`, open to everyone, gives `{commentary:[...]}`: the lines of the round in play, in the order of their balls. 404 for an unknown match |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |

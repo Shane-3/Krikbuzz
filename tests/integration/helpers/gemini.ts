@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 export interface GeminiCall {
   url: string;
   headers: IncomingHttpHeaders;
-  body: { model: string; input: string; questions: Record<string, { type: string; instructions: string }> };
+  body: { model: string; input: string; questions: Record<string, { type: string; instructions: string }>; system_instruction?: string; store?: boolean };
 }
 
 export interface FakeGemini {
@@ -20,6 +20,15 @@ export function scoring(scores: Record<string, number> = {}): FakeGemini["reply"
   return ({ body }, res) => {
     const answers = Object.keys(body.questions).map((key) => [key, { type: "noul", noul: scores[key] ?? 0.01, confidence: 0.9 }]);
     res.setHeader("content-type", "application/json").end(JSON.stringify({ answers: Object.fromEntries(answers) as unknown, usage: {} }));
+  };
+}
+
+/** Answers like the Interactions API, with one written text. */
+export function writing(text: string | ((input: string) => string), status = "completed"): FakeGemini["reply"] {
+  return ({ body }, res) => {
+    const written = typeof text === "string" ? text : text(body.input);
+    const steps = [{ type: "thought", signature: "x" }, { type: "model_output", content: [{ type: "text", text: written }] }];
+    res.setHeader("content-type", "application/json").end(JSON.stringify({ status, steps, usage: {} }));
   };
 }
 

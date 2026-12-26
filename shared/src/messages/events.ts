@@ -32,5 +32,15 @@ export interface LeaderboardMessage {
   leaderboard: LeaderboardEntry[];
 }
 
+/** The line said about one ball. It follows its ball by a moment, or by up to 5 s if an AI writes it. */
+export interface CommentaryMessage {
+  type: "commentary";
+  matchId: string;
+  ballSeq: number;
+  text: string;
+  /** `live`: an AI wrote it for this ball. `bank`: chosen from lines written before. `template`: the bare facts. */
+  source: "live" | "bank" | "template";
+}
+
 /** Everything sent to all fans of a match that is not a ball. Unlike a ball, a lost one is not repaired. */
-export type MatchEvent = PredictionResultMessage | LeaderboardMessage | ChatMessage;
+export type MatchEvent = PredictionResultMessage | LeaderboardMessage | ChatMessage | CommentaryMessage;

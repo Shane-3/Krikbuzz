@@ -80,17 +80,18 @@ server/src/
   redis/       client.ts (fails fast when Redis is down), rateLimit.ts (one limiter for login, signup, chat, Ask, admin)
   live/        sockets.ts (accepts /ws), hub.ts (who is watching; queue, replay, go live), replay.ts,
                bus.ts (messages from Redis), relay.ts (puts them in order and reads lost ones from PostgreSQL),
-               realtime.ts (joins these together), memory.ts (recent balls)
+               realtime.ts (joins these together), audience.ts (if anyone is watching), memory.ts (recent balls)
   play/        predictions.ts, scoring.ts (points, inside the ball transaction), leaderboard.ts,
                announce.ts (tells fans the result of an over)
   chat/        chat.ts, filter.ts, words.ts, moderation.ts
-  ai/          gemini.ts, commentary.ts, ask/, summary.ts, budget.ts, grounding.ts
+  ai/          gemini.ts (the only calls to Google), budget.ts (daily caps), bank.ts (the prepared lines),
+               commentary.ts (a line for each ball), grounding.ts (the check on generated text); ask/, summary.ts to come
   db/          migrate.ts (applies migrations/*.sql in name order, one transaction each, under an
                advisory lock so two instances never migrate at once), cli.ts (npm run db:migrate), pool.ts
 web/src/       live/ (match.ts builds the match from balls with the shared engine; stream.ts loads, joins and
                reconnects; useMatchStream.ts ties it to React), match/ (the screen), account/ (session.ts keeps
                the token; the sign in sheet), play/ (overs.ts: which over is open and what a pick gave; game.ts:
-               picks and points table; the bands), chat/ (chat.ts, ChatPanel.tsx), api.ts, store.ts, styles.css (the tokens); ask/ to come. The server serves the built files itself, so page and API share one address
+               picks and points table; the bands), match/commentary.ts (the lines), chat/ (chat.ts, ChatPanel.tsx), api.ts, store.ts, styles.css (the tokens); ask/ to come. The server serves the built files itself, so page and API share one address
 tests/         contract/, integration/, e2e/, evals/, load/
 ```
 
@@ -115,7 +116,7 @@ sequenceDiagram
   R->>H: ball
   H->>F: ball (serialised once)
   Note over S,F: target under 1 s
-  H-->>AI: leader only, after sending
+  S-->>AI: after sending, not waited for
   AI-->>F: commentary with ballSeq
 ```
 
@@ -220,17 +221,19 @@ Check the real figures for your own project in AI Studio before relying on them.
 
 ### Commentary
 
-1. **Bank.** Before release, the LLM writes a large set of lines for each kind of delivery (outcome, shot, zone, phase), with named slots such as `{batter}`. Shane reviews them, and they are committed. At runtime the ball's own data selects a line and fills the slots. This is instant and works offline.
-2. **Live.** For wickets, fours, sixes and over ends, when at least one fan is connected and budget remains, the LLM gets that ball's data and 4 seconds. If the result passes the grounding check it is used; otherwise the bank line is.
-3. **Template.** A plain sentence, if both fail.
+1. **Bank.** `ai/bank.ts` holds 221 lines, by what happened and the shot, with named slots such as `{batter}`. An AI wrote them before release, and Shane reviews them. The ball's `seq` picks the line, so the choice is instant, works offline and is the same on both instances, and a line returns only after a full turn of its list.
+2. **Live.** For wickets and sixes, when at least one fan is connected and budget remains, `gemini-3.5-flash-lite` gets that ball's facts and 4 seconds. If its text passes the grounding check it is used; otherwise the bank line is. Fours and over ends are left to the bank, because the free limit would not last.
+3. **Template.** The bare facts, if a bank line needs something the ball does not have.
 
-Each line stores its `source`, and the README states this openly. With a paid key, `COMMENTARY_LIVE=all` asks the LLM for every ball.
+`bowlNext` calls `onBall` after a ball is sent and does not wait for it, for the leader and an admin alike, so a slow AI cannot slow the match. The line is stored, then sent. The first line stored for a ball stays. If the app stops between a ball and its line, the next start fills the gap from the bank. Each line stores its `source`, and the page marks the ones an AI wrote live.
+
+**When the budget lasts.** A match has about 23 wickets and sixes. The cap of 400 calls a day (`AI_COMMENTARY_DAILY`) is therefore about 17 watched matches, or under 3 hours. That is why each instance with a fan keeps the key `watched:demo` alive in Redis, and nothing is asked without it. After the cap, every line comes from the bank until midnight in California. In a test, 18 calls within some seconds were answered in 0.9 s (median) and the rest refused with 429, so a burst from an admin also falls back to the bank.
 
 ### How the AI is stopped from inventing numbers
 
 **Ask the match.** `gemini-decision-2` cannot write text; it only chooses from options we give it. In one request it picks the intent (about 16, plus `unsupported`) and the player (22, plus `none`). Then our code computes the answer from stored balls and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Common questions are matched by rules first, which also covers an outage. Low confidence means a refusal that lists what can be asked.
 
-**Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. One failure discards the text.
+**Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. So must every part of the ground and way of being out. A sentence may start only with a known word, because a stranger's name cannot be told from a word there. One failure discards the text. It cannot catch everything: a wrong shot, or praise the ball did not earn, would pass.
 
 ### Moderation
 

@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pino } from "pino";
 import { z } from "zod";
-import { createGemini } from "./ai/gemini.js";
+import { createCommentator } from "./ai/commentary.js";
+import { createGemini, createWriter } from "./ai/gemini.js";
 import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createApp } from "./http/app.js";
+import { isWatched, reportFans } from "./live/audience.js";
 import { createSender } from "./live/bus.js";
 import { startRealtime } from "./live/realtime.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
@@ -31,6 +33,8 @@ const env = z
     GEMINI_API_KEY: z.string().default(""),
     // Google's free limit is 10,000 a day for the model, and Ask needs a share of it.
     AI_MODERATION_DAILY: z.coerce.number().int().min(0).default(7_000),
+    // Google does not publish the free limit of the writing model. Others report about 500 a day.
+    AI_COMMENTARY_DAILY: z.coerce.number().int().min(0).default(400),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
   })
   .parse(process.env);
@@ -48,7 +52,7 @@ const onRedisError = (error: unknown) => {
 const redis = createRedis(env.REDIS_URL, onRedisError);
 const sender = createSender(redis, "demo");
 
-if (env.GEMINI_API_KEY === "") logger.warn("GEMINI_API_KEY is not set: only the local filter checks chat");
+if (env.GEMINI_API_KEY === "") logger.warn("GEMINI_API_KEY is not set: only the local filter checks chat, and no AI writes commentary");
 const moderate = createModerator({
   pool,
   decide: env.GEMINI_API_KEY === "" ? null : createGemini({ apiKey: env.GEMINI_API_KEY }),
@@ -58,7 +62,21 @@ const moderate = createModerator({
   },
 });
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, publish: sender.publish, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
+const commentator = createCommentator({
+  pool,
+  write: env.GEMINI_API_KEY === "" ? null : createWriter({ apiKey: env.GEMINI_API_KEY }),
+  watched: () => isWatched(redis, "demo"),
+  dailyCap: env.AI_COMMENTARY_DAILY,
+  tell: sender.tell,
+  onError: (error) => {
+    logger.error({ err: error }, "commentary");
+  },
+});
+commentator.fillGaps("demo").catch((error: unknown) => {
+  logger.error({ err: error }, "commentary");
+});
+
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
@@ -73,6 +91,8 @@ const realtime = await startRealtime({
   },
 });
 
+const audience = reportFans({ redis, name: "demo", count: realtime.fans, onError: onRedisError });
+
 const live = startLive({
   pool,
   newClient: () => new pg.Client({ connectionString: env.DATABASE_URL }),
@@ -80,6 +100,7 @@ const live = startLive({
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
   publish: sender.publish,
+  onBall: commentator.onBall,
   onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
   onError: (error) => {
     logger.error({ err: error }, "live match");
@@ -93,6 +114,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   logger.info({ signal }, "stopping");
   await live.stop();
+  audience.stop();
   realtime.close();
   await new Promise<void>((resolve) => {
     server.close(() => {

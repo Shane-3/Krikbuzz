@@ -2,6 +2,7 @@ import type { MatchInfo, MatchSnapshot } from "@krikbuzz/shared";
 import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
+import { currentCommentary } from "../ai/commentary.js";
 import { ballsSince } from "../match/feed.js";
 import { leaderboard } from "../play/leaderboard.js";
 import { HttpError } from "./errors.js";
@@ -42,6 +43,13 @@ export function matchesRouter(pool: pg.Pool): Router {
     const feed = params.success ? await ballsSince(pool, params.data.id, query.data.since ?? 0) : null;
     if (feed === null) throw new HttpError(404, "not_found", "There is no match with this id.");
     res.json(feed.truncated ? { balls: feed.balls, truncated: true } : { balls: feed.balls });
+  });
+
+  router.get("/:id/commentary", async (req, res) => {
+    const params = MatchParams.safeParse(req.params);
+    const commentary = params.success ? await currentCommentary(pool, params.data.id) : null;
+    if (commentary === null) throw new HttpError(404, "not_found", "There is no match with this id.");
+    res.json({ commentary });
   });
 
   router.get("/:id/leaderboard", async (req, res) => {

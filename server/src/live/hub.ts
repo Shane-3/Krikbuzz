@@ -30,6 +30,8 @@ export interface Hub {
   /** Sends any other message to everyone watching its match. */
   tell(event: MatchEvent): void;
   join(socket: WebSocket, matchId: string, since: number): Promise<void>;
+  /** How many clients are connected here, to any match. */
+  size(): number;
 }
 
 export function createHub(read: ReadReplay, onError: (error: unknown) => void): Hub {
@@ -53,6 +55,8 @@ export function createHub(read: ReadReplay, onError: (error: unknown) => void): 
   }
 
   return {
+    size: () => clients.size,
+
     publish(ball) {
       toAll(ball.matchId, { seq: ball.seq, text: JSON.stringify(ball) });
     },

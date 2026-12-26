@@ -12,6 +12,8 @@ export interface BowlOptions {
   pool: pg.Pool;
   matchId: string;
   publish: (ball: BallMessage) => void | Promise<void>;
+  /** Called with every ball, after it is published. Nothing waits for it, so it may be slow (M6.2). */
+  onBall?: (ball: BallMessage) => Promise<void>;
   /** Called with the last ball of each over, after it is published. Nothing waits for it. */
   onOverEnd?: (ball: StoredBall) => Promise<void>;
   onError: (error: unknown) => void;
@@ -37,7 +39,7 @@ export async function bowlNext(options: BowlOptions, known: LoadedMatch | null, 
 }
 
 async function bowlFrom(options: BowlOptions, { round, match, lastSeq }: LoadedMatch, rand: Random, asked?: AskedOutcome) {
-  const { pool, matchId, onOverEnd, onError } = options;
+  const { pool, matchId, onBall, onOverEnd, onError } = options;
   const planned = nextDelivery(match, rand, asked);
   // The engine accepts the ball before it is stored, so the database never holds a ball it would reject.
   const next = applyToMatch(match, planned);
@@ -50,9 +52,11 @@ async function bowlFrom(options: BowlOptions, { round, match, lastSeq }: LoadedM
       onError(error);
     }
   });
+  const sent = message(stored);
+  void onBall?.(sent).catch(onError);
   if (stored.overEnd !== null) void onOverEnd?.(stored).catch(onError);
 
   // rebuildMatch closes a match that has ended and opens the next one, so the next ball follows without a pause.
   const after = next.ended ? await rebuildMatch(pool, matchId) : { round, match: next, lastSeq: stored.seq };
-  return { ball: message(stored), after };
+  return { ball: sent, after };
 }

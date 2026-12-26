@@ -15,6 +15,7 @@ x-app: &app
     JWT_SECRET: ${JWT_SECRET:?}
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     AI_MODERATION_DAILY: ${AI_MODERATION_DAILY:-7000}
+    AI_COMMENTARY_DAILY: ${AI_COMMENTARY_DAILY:-400}
     PORT: "3000"
   depends_on:
     postgres: { condition: service_healthy }

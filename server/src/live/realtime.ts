@@ -23,6 +23,8 @@ export interface RealtimeOptions {
 }
 
 export interface Realtime {
+  /** The fans connected to this instance. */
+  fans: () => number;
   close(): void;
 }
 
@@ -54,6 +56,7 @@ export async function startRealtime(options: RealtimeOptions): Promise<Realtime>
   const sockets = serveSockets(server, hub);
 
   return {
+    fans: () => hub.size(),
     close() {
       relay.stop();
       subscription.close();

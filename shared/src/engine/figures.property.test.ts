@@ -3,6 +3,7 @@ import { mulberry32, randomInt, type Random } from "../util/random.js";
 import { canBowlNextOver } from "./bowling.js";
 import { inningsEnd } from "./innings.js";
 import { applyBall, emptyInnings } from "./score.js";
+import { storyOf } from "./story.js";
 import type { Delivery, InningsState } from "./types.js";
 import { possibleWickets } from "./wickets.js";
 
@@ -90,6 +91,32 @@ describe("figures add up to the team total on every ball (M2.6)", () => {
         // The seed and ball number let a failure be replayed exactly.
         if (broken !== null) expect.fail(`seed ${String(seed)}, ball ${String(ball)}: ${broken} does not add up`);
       }
+    }
+  });
+});
+
+describe("the partnerships, overs and wickets of an innings", () => {
+  it("add up to the total of the team, over 300 random innings", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const rand = mulberry32(seed);
+      const balls: Delivery[] = [];
+      let state = emptyInnings();
+      while (inningsEnd(state) === null) {
+        const d = randomDelivery(rand, state);
+        balls.push(d);
+        state = applyBall(state, d);
+      }
+      const story = storyOf(balls);
+      const totals = {
+        stands: sum(story.stands.map(({ runs }) => runs)),
+        balls: sum(story.stands.map((stand) => stand.balls)),
+        overs: sum(story.overs.map(({ runs }) => runs)),
+        wickets: sum(story.overs.map(({ wickets }) => wickets)),
+        falls: story.falls.length,
+      };
+      const faced = sum(Object.values(state.batters).map((batter) => batter.balls));
+      expect(story.state, `seed ${String(seed)}`).toEqual(state);
+      expect(totals, `seed ${String(seed)}`).toEqual({ stands: state.runs, balls: faced, overs: state.runs, wickets: state.wickets, falls: state.wickets });
     }
   });
 });

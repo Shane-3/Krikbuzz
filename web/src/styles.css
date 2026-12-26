@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/wdth.css";
+
+/* The tokens of docs/DESIGN.md. Tailwind's own colours, sizes, corners and shadows are removed, so
+   nothing outside this list can be used by accident. */
+@theme {
+  --color-*: initial;
+  --color-ground: #ffffff;
+  --color-screen: #e6ebea;
+  --color-ink: #1a2238;
+  --color-muted: #55607a;
+  --color-rule: #7c869b;
+  --color-marigold: #f2a516;
+  --color-peacock: #00707a;
+  --color-leather: #b3202c;
+
+  --font-sans: "Anek Latin Variable", system-ui, sans-serif;
+  --text-*: initial;
+  --text-score: 4.5rem;
+  --text-score--line-height: 0.9;
+  --text-score--font-weight: 700;
+  --text-score-wide: 7rem;
+  --text-score-wide--line-height: 0.9;
+  --text-score-wide--font-weight: 700;
+  --text-figure: 1.75rem;
+  --text-figure--line-height: 1.1;
+  --text-figure--font-weight: 600;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+  --text-heading--font-weight: 650;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 420;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.4;
+  --text-small--font-weight: 480;
+
+  --radius-*: initial;
+  --radius-control: 6px;
+  --radius-ball: 999px;
+  --shadow-*: initial;
+}
+
+/* The side that is batting owns the colour. */
+@theme inline {
+  --color-batting: var(--batting);
+  --color-on-batting: var(--on-batting);
+}
+[data-batting="home"] {
+  --batting: var(--color-marigold);
+  --on-batting: var(--color-ink);
+}
+[data-batting="away"] {
+  --batting: var(--color-peacock);
+  --on-batting: var(--color-ground);
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-size: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  body {
+    font-size: var(--text-body);
+    font-weight: var(--text-body--font-weight);
+    line-height: var(--text-body--line-height);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+/* A wicket: the strip holds a leather outline for 1 second, then lets go. Nothing shakes. */
+@utility wicket-hold {
+  animation: wicket-hold 1s step-end;
+}
+@keyframes wicket-hold {
+  from {
+    outline: 3px solid var(--color-leather);
+    outline-offset: 6px;
+  }
+  to {
+    outline: 3px solid transparent;
+    outline-offset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+}

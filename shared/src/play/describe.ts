@@ -1,3 +1,4 @@
+import { BALLS_PER_OVER } from "../engine/rules.js";
 import type { Delivery, Wicket } from "../engine/types.js";
 
 const SHOTS: Record<string, (zone: string) => string> = {
@@ -65,4 +66,13 @@ function describeRuns({ runs, extraType, byeType, wicket }: Delivery): string | 
   if (runs.bat === 6) return "Six";
   if (runs.bat > 0) return count(runs.bat, "run");
   return wicket === null && extraType === null ? "No run" : null;
+}
+
+/**
+ * The ball as scorers number it: "12.3" is the third ball of the over after 12. The last is 12.6,
+ * although the score then says 13.0, and a wide takes the number of the ball that is bowled again.
+ */
+export function ballNumber(ball: { over: number; legal: boolean; score: { overs: string } }): string {
+  const legalBalls = Number(ball.score.overs.split(".")[1]);
+  return `${String(ball.over)}.${String(ball.legal ? legalBalls || BALLS_PER_OVER : legalBalls + 1)}`;
 }

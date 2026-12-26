@@ -11,9 +11,10 @@
     "web"
   ],
   "scripts": {
-    "dev": "npm run dev -w server",
+    "dev": "node scripts/dev.mjs",
     "db:up": "docker compose up -d",
     "db:migrate": "tsx --env-file=.env server/src/db/cli.ts",
+    "build": "npm run build -w web",
     "test": "vitest run",
     "test:contract": "node scripts/not-built.mjs test:contract M1",
     "test:live-ws": "tsx tests/load/live-ws.ts",

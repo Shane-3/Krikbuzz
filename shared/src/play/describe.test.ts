@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { delivery } from "../engine/test-fixtures.js";
-import { describeBall } from "./describe.js";
+import { ballNumber, describeBall } from "./describe.js";
 import type { Delivery } from "../engine/types.js";
 
 const say = (d: Partial<Delivery>, shot: string | null = null, zone: string | null = null) =>
@@ -29,5 +29,16 @@ describe("a ball in words", () => {
     ["Wide. Wicket. Vettath stumped by Hingne off Lele. 1 run.", say({ runs: { bat: 0, extras: 1 }, extraType: "wide", wicket: { kind: "stumped", playerOut: "R. Vettath", fielder: "L. Hingne" } })],
   ])("%s", (words, said) => {
     expect(said).toBe(words);
+  });
+});
+
+describe("the number of a ball", () => {
+  it.each([
+    ["12.3", { over: 12, legal: true, score: { overs: "12.3" } }],
+    ["12.6", { over: 12, legal: true, score: { overs: "13.0" } }],
+    ["12.4", { over: 12, legal: false, score: { overs: "12.3" } }], // a wide: the fourth ball is still to come
+    ["12.1", { over: 12, legal: false, score: { overs: "12.0" } }],
+  ])("is %s", (number, ball) => {
+    expect(ballNumber(ball)).toBe(number);
   });
 });

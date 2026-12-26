@@ -46,7 +46,7 @@ Versions are those published on npm on 22 December 2026.
 | WebSocket | `ws` | The contract asks for a plain WebSocket with JSON messages | Socket.IO: uses its own protocol, so the tests could not connect |
 | Database | PostgreSQL with `pg` and plain SQL migrations | Correctness here depends on row locks; the SQL should be visible | An ORM would hide the part that matters |
 | Shared state | Redis with `ioredis` | Fan-out between instances; one rate limit for both | |
-| AI | Gemini: `gemini-decision-1` and `gemini-3.5-flash-lite` | Section 7 | One LLM call per ball |
+| AI | Gemini: `gemini-decision-2` and `gemini-3.5-flash-lite` | Section 7 | One LLM call per ball |
 | Tests | Vitest, Playwright | API tests call a real server on a free port with the built-in `fetch`, so they go through real HTTP with no extra package | Supertest |
 
 ## 3. Code layout
@@ -209,7 +209,7 @@ One line per ball is 34,560 lines a day. Published free limits are far below tha
 |---|---|---|
 | Groq text models | 100 requests a day in the current docs table | Not used |
 | `gemini-3.5-flash-lite` | about 500 a day, 10 to 15 a minute (third-party figure) | Writing text |
-| `gemini-decision-1` | 10,000 a day, 200 a minute, 50,000 tokens a minute ([Google](https://aistudio.google.com/docs/rate-limits)) | Moderation, understanding questions |
+| `gemini-decision-2` | 10,000 a day, 200 a minute, 50,000 tokens a minute ([Google](https://aistudio.google.com/docs/rate-limits)) | Moderation, understanding questions |
 
 Check the real figures for your own project in AI Studio before relying on them. Limits live in environment variables, not in code.
 
@@ -223,13 +223,15 @@ Each line stores its `source`, and the README states this openly. With a paid ke
 
 ### How the AI is stopped from inventing numbers
 
-**Ask the match.** `gemini-decision-1` cannot write text; it only chooses from options we give it. In one request it picks the intent (about 16, plus `unsupported`) and the player (22, plus `none`). Then our code computes the answer from stored balls and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Common questions are matched by rules first, which also covers an outage. Low confidence means a refusal that lists what can be asked.
+**Ask the match.** `gemini-decision-2` cannot write text; it only chooses from options we give it. In one request it picks the intent (about 16, plus `unsupported`) and the player (22, plus `none`). Then our code computes the answer from stored balls and writes the sentence. No model ever produces a digit, so there is nothing to invent, and text such as "ignore your instructions" can at worst select the wrong option. Common questions are matched by rules first, which also covers an outage. Low confidence means a refusal that lists what can be asked.
 
 **Commentary and summaries** do use generated text, so they are checked: every number, including number words, and every name must appear in the facts supplied. One failure discards the text.
 
 ### Moderation
 
-Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. It matches whole words, so "Dickwella" passes, and it blocks mild words only when they are aimed at a person. `gemini-decision-1` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log by its id, never its text. The same happens after 7,000 checks in a day (`AI_MODERATION_DAILY`), which leaves 3,000 of the free limit for Ask. The count is in `ai_usage`, so both instances share it.
+Order: signed in, valid, under the rate limit, local filter, AI, store, broadcast. The local filter normalises spacing, repeated letters and symbol swaps, then checks a word list. It matches whole words, so "Dickwella" passes, and it blocks mild words only when they are aimed at a person. `gemini-decision-2` then scores the message for abuse, hate, threats and sexual content. After 1.5 s without a reply, the local result stands and the message is flagged in the log by its id, never its text. The same happens after 7,000 checks in a day (`AI_MODERATION_DAILY`), which leaves 3,000 of the free limit for Ask. The count is in `ai_usage`, so both instances share it. One check takes about 500 tokens, so the free limit allows about 97 a minute; beyond that, too, the local result stands.
+
+On the test set of 153 lines (26 December), the local filter alone blocks 86.8% of the abuse, and with `gemini-decision-2` 100%, with 1 of 85 clean lines wrongly blocked. `gemini-decision-1` blocked 98.5%, was slower, and sometimes refused to read a message. The same author wrote the lines and the word list, so real use will score lower. `npm run eval` measures it again.
 
 Free-tier text may be used by Google to improve its products. Only the message text is sent, and the chat box says that messages are checked by AI.
 

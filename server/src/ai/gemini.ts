@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const GOOGLE = "https://generativelanguage.googleapis.com";
-export const DECISION_MODEL = "gemini-decision-1";
+export const DECISION_MODEL = "gemini-decision-2";
 const TIMEOUT_MS = 1_500;
 
 export interface YesNoQuestion {

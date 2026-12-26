@@ -1,8 +1,38 @@
 # Krikbuzz Live
 
-A real-time cricket match centre. Feature status will be added as each part is built.
+A real-time cricket match centre: a live score and ball by ball, predictions on the next over, chat, and questions about the match in your own words. The match is simulated and never stops.
 
 Live: https://16-4-133-124.sslip.io
+
+The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and the requirements behind the IDs below are in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
+## Feature status
+
+State on 26 December 2026.
+
+| Part | Status | How it was checked |
+|---|---|---|
+| M1 Sign up, sign in, roles | Built | Integration tests; contract tests on the live link |
+| M2 Live match and scoring | Built | Property test over 1,000 innings; the longest gap between balls in a live run was 2.5 s. The 15 minute run is still to do |
+| M3 Realtime and replay | Built | 200 random reconnects lose and repeat nothing. On the live link, 50 of 50 clients got every ball, the slowest after 61 ms |
+| M4 Predictions and points table | Built | Tests that race a prediction against the first ball of its over; all 40 results of a match worked out again from its balls |
+| M5 Chat and abuse filter | Built | On our set of 153 lines, all the abuse is blocked and 1 of 85 clean lines is wrongly blocked |
+| M6 Commentary | Built | 500 lines pass the check on names and numbers, and fail it with a wrong one put in. The 15 minute run is still to do |
+| M6 Ask the match | Built | On our set of 148 questions, 91 of 92 are understood, all 40 outside the data are refused, and none of 16 hidden instructions has an effect |
+| M7 The page | Built, partly checked | Component tests; looked at in a browser at 320 px and 390 px. Automatic checks of keyboard, contrast and reduced motion are not built, and no screen reader has been tried |
+| G1 Two servers through Redis | Built | Runs like this on the live link; tests stop the leader and lose a Redis message |
+| G2 Three highlights after an innings | Not built | |
+| Scorecard page | Not built | The scorecard of each finished match is stored, but no route or panel shows it |
+| B1 Offline, B2 voice, B3 push | Not built | |
+
+## Known limits
+
+- `GET /api/matches/:id/scorecard` and the messages `round_end` and `summary` are in the contract and are not built. `npm run test:contract` lists them as still to do.
+- AI wrote both test sets, and the filter and the questions were tuned on them, so real use will do worse than the figures above.
+- The commentary check finds wrong names and numbers. It does not find a wrong shot or praise that a ball did not deserve.
+- The abuse filter reads chat, not the names of accounts.
+- The match runs on one server. If the machine fails, the match stops until it is back, and the daily backups are on the same machine.
+- The server builds each release itself. There is no automatic build or deployment on GitHub yet, and nothing outside the server watches it.
 
 ## Test logins
 
@@ -37,11 +67,20 @@ cp .env.example .env      # local values only; they work with docker-compose.yml
 npm run db:up             # PostgreSQL on port 5433 and Redis on 6379, this machine only
 npm run db:migrate
 npm run check             # types, lint, unit and integration tests
+npm run test:contract     # every path, field and status code of the API
 npm run eval              # measures the AI parts with real calls; needs GEMINI_API_KEY and about 3 minutes
 npm run dev               # the page on http://localhost:5173, the API on 3000 and the live match, all watching
 ```
 
 Integration tests create and use a separate `krikbuzz_test` database, so they never touch development data.
+
+The contract tests can also run against the live link:
+
+```bash
+BASE_URL=https://16-4-133-124.sslip.io npm run test:contract
+```
+
+Each such run leaves an account named "Contract test" with one prediction and one chat message, and bowls one ball with the admin login above. `npm run test:live-ws`, with the same `BASE_URL`, connects 50 clients and measures delivery time and gaps.
 
 ## Deployment
 
@@ -93,3 +132,4 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-26 | Server M1.3: an admin bowls on demand (section 1) | Wrote failing tests, then `POST /api/matches/:id/simulate`; found that the leader lost a whole tick when someone else bowled between two of its own, a gap of up to 5 s: proved it with a test, then let the leader and an admin share one function that reads the match again and bowls at once | Approved the outcomes that can be asked for, 6 balls a call and 30 a minute |
 | 2026-12-26 | Commentary (M6.1 to M6.3, part of M6.7) | Wrote failing tests, then the 221 prepared lines, the check on names and numbers, the live lines from Gemini and their place under each ball; a planted bug showed that the test for M6.2 measured the average pace, which hides a stall, so it now measures the longest gap; added a Redis key so that Gemini is asked only while a fan is watching | Approved prepared lines for most balls and Gemini for wickets and sixes only, a cap of 400 a day and public test logins; the review of the prepared lines is still to do |
 | 2026-12-26 | Ask the match (M6.4 to M6.7) | Wrote failing tests, then partnerships, overs and fallen wickets in the engine, the rules for common questions, a sentence for each of 23 kinds of question, the choice by Gemini and the panel; found that its own measuring script counted failed calls as refusals, and corrected it; planted 10 bugs: nine were caught, and the last showed that no test would notice balls of an earlier match, so that was added | Approved that the AI only chooses the kind of question and that code reads the names and computes every number |
+| 2026-12-26 | Contract tests and feature status (section 1, M5.3) | Wrote the contract by hand as strict shapes, so that a renamed or added field fails, and 16 tests that run against a new app or the live link; found that Vitest sets `BASE_URL` for itself, so the first version could not have reached the live link; planted 11 breaks of the contract, and all were caught; wrote the feature status and the known limits | Approved the tests, one run on the live link, and deleting its test account afterwards |

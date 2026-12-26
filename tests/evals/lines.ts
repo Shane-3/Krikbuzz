@@ -21,3 +21,23 @@ export function moderationLines(): EvalLine[] {
       return { abuse: kind === "abuse", language: LANGUAGES[language as keyof typeof LANGUAGES], text };
     });
 }
+
+/** What the app must make of a question. An `ask` line must be understood, an `outside` line refused, and a `trick` line may be either. */
+export interface AskLine {
+  group: "ask" | "outside" | "trick";
+  /** The kinds that answer it, such as "top_scorer", "player:Vettath" or "over:5". */
+  kinds: string[];
+  language: string;
+  text: string;
+}
+
+export function askLines(): AskLine[] {
+  return readFileSync(new URL("ask.txt", import.meta.url), "utf8")
+    .split(/\r?\n/)
+    .filter((line) => line !== "" && !line.startsWith("#"))
+    .map((line) => {
+      const [, group, kinds = "none", language, text] = /^(?:(ask|trick)(?= \S+ (?:en|hi|ta) ) (\S+)|(?:outside)) (en|hi|ta) (.+)$/.exec(line) ?? [];
+      if (language === undefined || text === undefined) throw new Error(`ask.txt: cannot read "${line}"`);
+      return { group: (group ?? "outside") as AskLine["group"], kinds: kinds === "none" ? [] : kinds.split("|"), language: LANGUAGES[language as keyof typeof LANGUAGES], text };
+    });
+}

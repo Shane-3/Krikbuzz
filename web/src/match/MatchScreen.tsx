@@ -1,4 +1,4 @@
-import { formatOvers } from "@krikbuzz/shared";
+import { formatOvers, type SummaryMessage } from "@krikbuzz/shared";
 import type { SignedIn } from "../account/session.js";
 import type { AskState } from "../ask/ask.js";
 import { AskPanel } from "../ask/AskPanel.js";
@@ -42,10 +42,11 @@ interface MatchScreenProps {
   lines: Lines;
   ask: AskState;
   last: LastMatchState;
+  summaries: readonly SummaryMessage[];
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, chat, lines, ask, last, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, lines, ask, last, summaries, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const quiet = status === "reconnecting" || status === "offline";
@@ -92,8 +93,8 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, actions
             <Tabs
               label="Match"
               tabs={[
-                { name: "Balls", panel: match !== null && <BallFeed key={match.round} balls={match.balls} lines={lines} /> },
-                { name: "Scorecard", panel: <ScorecardPanel match={match} last={last} onReload={actions.reloadLast} /> },
+                { name: "Balls", panel: match !== null && <BallFeed key={match.round} round={match.round} balls={match.balls} lines={lines} summaries={summaries} /> },
+                { name: "Scorecard", panel: <ScorecardPanel match={match} last={last} summaries={summaries} onReload={actions.reloadLast} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
                 { name: "Ask", panel: <AskPanel ask={ask} match={match} onText={actions.writeQuestion} onAsk={actions.ask} /> },

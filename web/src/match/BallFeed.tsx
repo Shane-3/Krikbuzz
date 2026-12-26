@@ -1,20 +1,38 @@
-import { ballNumber, battingSide, describeBall, type BallMessage } from "@krikbuzz/shared";
-import { memo, useState } from "react";
+import { ballNumber, battingSide, describeBall, type BallMessage, type SummaryMessage } from "@krikbuzz/shared";
+import { Fragment, memo, useState } from "react";
 import { BallMark } from "./BallMark.js";
 import type { Line, Lines } from "./commentary.js";
+import { InningsSummary } from "./InningsSummary.js";
 
 const SHOWN = 18;
 
-export function BallFeed({ balls, lines }: { balls: readonly BallMessage[]; lines: Lines }) {
+interface BallFeedProps {
+  round: number;
+  balls: readonly BallMessage[];
+  lines: Lines;
+  summaries: readonly SummaryMessage[];
+}
+
+export function BallFeed({ round, balls, lines, summaries }: BallFeedProps) {
   const [all, setAll] = useState(false);
   const shown = (all ? balls : balls.slice(-SHOWN)).toReversed();
+  const endedWith = (seq: number) => summaries.find(({ ballSeq }) => ballSeq === seq);
+  // Below the first ball of a match stands how the one before it ended.
+  const before = shown.length === balls.length ? summaries.findLast((summary) => summary.round === round - 1 && summary.innings === 2) : undefined;
   return (
     <>
       {balls.length === 0 && <p className="text-muted">The first ball is on its way.</p>}
       <ol>
-        {shown.map((ball) => (
-          <BallRow key={ball.seq} ball={ball} line={lines.get(ball.seq)} newest={ball === balls.at(-1)} />
-        ))}
+        {shown.map((ball) => {
+          const ended = endedWith(ball.seq);
+          return (
+            <Fragment key={ball.seq}>
+              {ended !== undefined && <InningsSummary summary={ended} round={round} />}
+              <BallRow ball={ball} line={lines.get(ball.seq)} newest={ball === balls.at(-1)} />
+            </Fragment>
+          );
+        })}
+        {before !== undefined && <InningsSummary summary={before} round={round} />}
       </ol>
       {!all && balls.length > SHOWN && (
         <button

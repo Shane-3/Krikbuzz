@@ -10,6 +10,7 @@ import { useMatchStream } from "./live/useMatchStream.js";
 import { createCommentary } from "./match/commentary.js";
 import { createLastMatch } from "./match/last-match.js";
 import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
+import { createSummaries } from "./match/summaries.js";
 import { createGame, type PickRequest } from "./play/game.js";
 import { useStore } from "./store.js";
 
@@ -34,11 +35,13 @@ const chat = createChat(MATCH_ID, session.call);
 const ask = createAsk(MATCH_ID, session.call);
 const commentary = createCommentary(MATCH_ID, callApi);
 const lastMatch = createLastMatch(MATCH_ID, callApi);
+const summaries = createSummaries(MATCH_ID, callApi);
 
 function receive(event: MatchEvent): void {
   if (event.type === "leaderboard") game.receive(event);
   if (event.type === "chat") chat.receive(event);
   if (event.type === "commentary") commentary.receive(event);
+  if (event.type === "summary") summaries.receive(event);
 }
 
 /** What a fan was doing when the sign in sheet opened, to be carried on after it. */
@@ -61,6 +64,7 @@ export function App() {
     void game.loadTable();
     void chat.load();
     void commentary.load();
+    void summaries.load();
   }, [live]);
   // The first ball of a new match says that the one before it is now the last. Not round_end, because a lost ball is sent again and a lost message is not.
   useEffect(() => {
@@ -111,7 +115,7 @@ export function App() {
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} last={useStore(lastMatch)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} last={useStore(lastMatch)} summaries={useStore(summaries)} actions={actions} />
       {sheet !== null && (
         <SignIn
           start={sheet.pick === undefined && sheet.question === undefined ? "login" : "signup"}

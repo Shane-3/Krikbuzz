@@ -1,26 +1,28 @@
-import { battingSide, deliveryOf, howOut, scorecardOf, type InningsCard, type Scorecard } from "@krikbuzz/shared";
+import { battingSide, deliveryOf, howOut, scorecardOf, type InningsCard, type Scorecard, type SummaryMessage } from "@krikbuzz/shared";
 import { useMemo, type ReactNode } from "react";
 import type { LiveMatch } from "../live/match.js";
+import { Highlights } from "./InningsSummary.js";
 import type { LastMatchState } from "./last-match.js";
 
 interface ScorecardPanelProps {
   match: LiveMatch | null;
   last: LastMatchState;
+  summaries: readonly SummaryMessage[];
   onReload: () => void;
 }
 
 /** This match from the balls on the page, so it moves with the score, and the last one behind its result. */
-export function ScorecardPanel({ match, last, onReload }: ScorecardPanelProps) {
+export function ScorecardPanel({ match, last, summaries, onReload }: ScorecardPanelProps) {
   const card = useMemo(() => match && scorecardOf(match.round, match, match.balls.map((ball) => ({ innings: ball.innings, d: deliveryOf(ball) }))), [match]);
   return (
     <>
-      {card === null ? <p className="text-muted">Loading the scorecard.</p> : match?.balls.length === 0 ? <p className="text-muted">The first ball is on its way.</p> : <Card card={card} />}
-      <Last last={last} onReload={onReload} />
+      {card === null ? <p className="text-muted">Loading the scorecard.</p> : match?.balls.length === 0 ? <p className="text-muted">The first ball is on its way.</p> : <Card card={card} summaries={summaries} />}
+      <Last last={last} summaries={summaries} onReload={onReload} />
     </>
   );
 }
 
-function Last({ last: { card, status }, onReload }: Pick<ScorecardPanelProps, "last" | "onReload">) {
+function Last({ last: { card, status }, summaries, onReload }: Omit<ScorecardPanelProps, "match">) {
   if (status === "loading") return <p className="mt-6 text-muted">Loading the last match.</p>;
   if (status === "failed") {
     return (
@@ -36,23 +38,23 @@ function Last({ last: { card, status }, onReload }: Pick<ScorecardPanelProps, "l
   return (
     <details className="mt-6 border-t border-rule">
       <summary className="cursor-pointer py-3 font-[650]">Last match: {card.result}</summary>
-      <Card card={card} />
+      <Card card={card} summaries={summaries} />
     </details>
   );
 }
 
 /** The innings in play is the news, so it comes first, like the newest ball. */
-function Card({ card: { round, innings } }: { card: Scorecard }) {
+function Card({ card: { round, innings }, summaries }: { card: Scorecard; summaries: readonly SummaryMessage[] }) {
   return innings
     .map((one, i) => (
       <section key={i} data-batting={battingSide(round, i === 0 ? 1 : 2)} aria-label={`${one.team}, ${i === 0 ? "first" : "second"} innings`} className="mt-6 first:mt-0">
-        <Innings innings={one} />
+        <Innings innings={one} summary={summaries.find((summary) => summary.round === round && summary.innings === i + 1)} />
       </section>
     ))
     .toReversed();
 }
 
-function Innings({ innings: { team, runs, wickets, overs, batters, extras, fallOfWickets, bowlers } }: { innings: InningsCard }) {
+function Innings({ innings: { team, runs, wickets, overs, batters, extras, fallOfWickets, bowlers }, summary }: { innings: InningsCard; summary: SummaryMessage | undefined }) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-4">
@@ -63,6 +65,11 @@ function Innings({ innings: { team, runs, wickets, overs, batters, extras, fallO
         </h3>
         <p>{overs} overs</p>
       </div>
+      {summary !== undefined && (
+        <div className="mb-4">
+          <Highlights summary={summary} />
+        </div>
+      )}
       {batters.length > 0 && (
         <table className="mt-2 w-full">
           <Head first="Batter" columns={[["Runs", "Runs"], ["Balls", "Balls"], ["4s", "Fours"], ["6s", "Sixes"]]} />

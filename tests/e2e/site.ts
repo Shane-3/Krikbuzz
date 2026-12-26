@@ -3,6 +3,7 @@ import { test as base, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createCommentator } from "../../server/src/ai/commentary.js";
+import { createSummarizer } from "../../server/src/ai/summary.js";
 import { migrate, MIGRATIONS_DIR } from "../../server/src/db/migrate.js";
 import { bowlNext } from "../../server/src/match/next-ball.js";
 import type { AskedOutcome } from "../../server/src/match/odds.js";
@@ -43,15 +44,20 @@ export const test = base.extend<{ site: Site }>({
     const publish = (ball: BallMessage) => {
       app.hub.publish(ball);
     };
-    const { onBall } = createCommentator({ pool: db.pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError });
+    const noAi = { pool: db.pool, write: null, watched: () => Promise.resolve(false), dailyCap: 0, tell, onError };
+    const { onBall } = createCommentator(noAi);
+    const { onInningsEnd } = createSummarizer(noAi);
     const bowl: Site["bowl"] = async (...outcomes) => {
       for (const outcome of outcomes) {
-        await bowlNext({ pool: db.pool, matchId: "demo", publish, onBall, onOverEnd: (ball) => announceOver(db.pool, ball, tell), onRoundEnd: tell, onError }, null, Math.random, outcome);
+        await bowlNext({ pool: db.pool, matchId: "demo", publish, onBall, onOverEnd: (ball) => announceOver(db.pool, ball, tell), onInningsEnd, onRoundEnd: tell, onError }, null, Math.random, outcome);
       }
     };
     // A short match first, all wickets, so that there is a last one.
     await bowl(...Array<"wicket">(20).fill("wicket"));
-    for (const ball of await bowlBalls(db.pool, BALLS)) await onBall(ball);
+    const balls = await bowlBalls(db.pool, BALLS);
+    for (const ball of balls) await onBall(ball);
+    const endOfFirst = balls.findLast(({ innings }) => innings === 1);
+    if (endOfFirst !== undefined) await onInningsEnd(endOfFirst);
     await use({ url: app.url, bowl });
     await app.close();
     await db.close();

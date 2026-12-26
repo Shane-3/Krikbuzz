@@ -1,4 +1,4 @@
-import { deliveryOf, scorecardOf, type BallMessage, type Bucket, type ChatMessage, type LeaderboardEntry, type Prediction } from "@krikbuzz/shared";
+import { deliveryOf, scorecardOf, type BallMessage, type Bucket, type ChatMessage, type LeaderboardEntry, type Prediction, type SummaryMessage } from "@krikbuzz/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fromSnapshot } from "../live/match.js";
@@ -27,9 +27,10 @@ interface Shown {
   lines?: ReturnType<Commentary["get"]>;
   ask?: Partial<AskState>;
   last?: Partial<LastMatchState>;
+  summaries?: SummaryMessage[];
 }
 
-function draw(state: Partial<StreamState>, { user, game, chat, lines, ask, last }: Shown = {}): string {
+function draw(state: Partial<StreamState>, { user, game, chat, lines, ask, last, summaries }: Shown = {}): string {
   return renderToStaticMarkup(
     <MatchScreen
       state={{ status: "live", match: null, caughtUp: 0, ...state }}
@@ -39,6 +40,7 @@ function draw(state: Partial<StreamState>, { user, game, chat, lines, ask, last 
       lines={lines ?? new Map()}
       ask={{ answers: [], draft: "", asking: null, problem: null, waitS: 0, ...ask }}
       last={{ card: null, status: "ready", ...last }}
+      summaries={summaries ?? []}
       actions={actions}
     />,
   );
@@ -165,6 +167,43 @@ describe("the commentary", () => {
   it("is text and never HTML", () => {
     const match = played(4);
     expect(draw({ match }, { lines: new Map([[match.lastSeq, { text: "<b>x</b>", ai: true }]]) })).toContain("&lt;b&gt;x&lt;/b&gt;");
+  });
+});
+
+describe("the summary of an innings (G2)", () => {
+  const summaryOf = (parts: Partial<SummaryMessage>): SummaryMessage => ({ type: "summary", matchId: "demo", ballSeq: 11, round: 1, innings: 1, summary: "Mariners were all out for 4 runs.", highlights: ["First point.", "Second point.", "Third point."], source: "template", ...parts });
+  const bowl = bowler();
+  const chase = matchOf([bowl(4), ...Array.from({ length: 10 }, () => bowl("W")), bowl(1), bowl(2)]);
+  const feed = (shown: Shown, match = chase) => /id="[^"]*-Balls-panel".*?(?=<div role="tabpanel"|$)/.exec(draw({ match }, shown))?.[0].replace(/^[^>]*>|<[^>]+>/g, " ").replace(/\s+/g, " ") ?? "";
+
+  it("stands between the balls of the two innings, with its three highlights", () => {
+    const text = feed({ summaries: [summaryOf({ ballSeq: chase.balls[10]?.seq ?? 0 })] });
+    expect(text).toMatch(/0\.2 .*0\.1 .*End of the first innings Mariners were all out for 4 runs\. First point\. Second point\. Third point\. 1\.5 /);
+    expect(text.match(/End of/g)).toHaveLength(1);
+  });
+
+  it("of the last match stands below the first ball of this one", () => {
+    const start = matchOf([bowler()(1)]);
+    const first = start.balls[0]?.seq ?? 0;
+    const text = feed({ summaries: [summaryOf({ round: start.round - 1, innings: 1, ballSeq: first - 100 }), summaryOf({ round: start.round - 1, innings: 2, ballSeq: first - 1 })] }, start);
+    expect(text).toMatch(/0\.1 .*End of the last match Mariners were all out/);
+    expect(text.match(/End of/g)).toHaveLength(1);
+  });
+
+  it("says when an AI worded it, and is text and never HTML", () => {
+    const ballSeq = chase.balls[10]?.seq ?? 0;
+    expect(feed({ summaries: [summaryOf({ ballSeq })] })).not.toMatch(/Worded by an AI/);
+    const html = draw({ match: chase }, { summaries: [summaryOf({ ballSeq, source: "live", summary: "<img src=x>" })] });
+    expect(html).toContain("&lt;img src=x&gt;");
+    expect(html).toContain("Worded by an AI. The numbers are counted from the balls.");
+  });
+
+  it("leaves its highlights in the scorecard, with their own innings", () => {
+    const html = draw({ match: chase }, { summaries: [summaryOf({ round: chase.round })] });
+    const mariners = /<section[^>]*aria-label="Mariners, first innings".*?<\/section>/.exec(html)?.[0];
+    const falcons = /<section[^>]*aria-label="Falcons, second innings".*?<\/section>/.exec(html)?.[0];
+    expect(mariners).toContain("Second point.");
+    expect(falcons).not.toContain("Second point.");
   });
 });
 

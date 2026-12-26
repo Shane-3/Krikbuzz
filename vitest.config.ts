@@ -6,7 +6,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 export default defineConfig({
   test: {
-    include: ["shared/src/**/*.test.ts", "server/src/**/*.test.ts", "tests/integration/**/*.test.ts"],
+    include: ["shared/src/**/*.test.ts", "server/src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}", "tests/integration/**/*.test.ts"],
     globalSetup: ["tests/integration/global-setup.ts"],
     // Every file shares one PostgreSQL. With one worker for each of 16 cores they mostly waited for each other.
     maxWorkers: 6,

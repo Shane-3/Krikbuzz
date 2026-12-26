@@ -155,7 +155,8 @@ describe("beside the live match", () => {
       newClient: () => new pg.Client({ connectionString: process.env.TEST_DATABASE_URL }),
       matchId: "demo",
       lockName: `simulator:${db.schema}`,
-      tickMs: 25,
+      // 25 times as fast as the real match. Much faster, on a busy machine, and an admin's ball loses all of its 31 tries.
+      tickMs: 100,
       electionMs: 20,
       publish: (ball) => void byLeader.push(ball.seq),
       onError: (error) => errors.push(error),
@@ -163,9 +164,12 @@ describe("beside the live match", () => {
     try {
       await waitFor("the leader", () => byLeader.length > 2);
       const others = await Promise.all(["Bala", "Chitra", "Dev"].map((name) => newAdmin(db.pool, name)));
+      const start = byLeader.length;
       const answers = await Promise.all([admin, ...others].flatMap((who) => Array.from({ length: 5 }, () => simulate(who, { count: 6 }))));
       expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 200));
       const before = byLeader.length;
+      // Without this, the two could have taken turns and never met.
+      expect(before - start).toBeGreaterThan(3);
       await waitFor("the leader to go on", () => byLeader.length > before + 5);
       await live.stop();
 

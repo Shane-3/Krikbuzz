@@ -7,7 +7,7 @@ import { pino } from "pino";
 import { z } from "zod";
 import { createAsker } from "./ai/ask/ask.js";
 import { createCommentator } from "./ai/commentary.js";
-import { createChooser, createGemini, createWriter, SECOND_WRITING_MODEL } from "./ai/gemini.js";
+import { createChooser, createGemini, createWriter, OPEN_WRITE_TIMEOUT_MS, OPEN_WRITING_MODEL, SECOND_WRITING_MODEL } from "./ai/gemini.js";
 import { createSummarizer, SUMMARY_WRITER } from "./ai/summary.js";
 import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
@@ -43,6 +43,8 @@ const env = z
     AI_COMMENTARY_DAILY: z.coerce.number().int().min(0).default(400),
     // The same, for the second model, which writes for every other ordinary ball.
     AI_COMMENTARY_SECOND_DAILY: z.coerce.number().int().min(0).default(450),
+    // Google does not say how many calls a day its open model allows. This is ten hours of a watched match.
+    AI_COMMENTARY_OPEN_DAILY: z.coerce.number().int().min(0).default(14_000),
     // Two for a match, and the same model as commentary, so they share its limit.
     AI_SUMMARY_DAILY: z.coerce.number().int().min(0).default(80),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -87,6 +89,7 @@ const commentator = createCommentator({
   watched: () => isWatched(redis, "demo"),
   dailyCap: env.AI_COMMENTARY_DAILY,
   second: { write: createWriter({ apiKey: env.GEMINI_API_KEY, model: SECOND_WRITING_MODEL }), dailyCap: env.AI_COMMENTARY_SECOND_DAILY },
+  open: { write: createWriter({ apiKey: env.GEMINI_API_KEY, model: OPEN_WRITING_MODEL, timeoutMs: OPEN_WRITE_TIMEOUT_MS }), dailyCap: env.AI_COMMENTARY_OPEN_DAILY },
   tell: sender.tell,
   onError: (error) => {
     logger.error({ err: error }, "commentary");

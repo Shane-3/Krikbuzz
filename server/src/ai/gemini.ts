@@ -6,8 +6,11 @@ const TIMEOUT_MS = 1_500;
 export const WRITING_MODEL = "gemini-3.5-flash-lite";
 /** As quick, and with a free limit of its own. */
 export const SECOND_WRITING_MODEL = "gemini-3.1-flash-lite";
-/** A line must reach the fans within 5 s of its ball (M6.1). */
-const WRITE_TIMEOUT_MS = 4_000;
+/** Google's open model: a wide free limit, but often busy. It says so within half a second, so another model can still be asked. */
+export const OPEN_WRITING_MODEL = "gemma-4-26b-a4b-it";
+/** A line must reach the fans within 5 s of its ball (M6.1), and two models may be asked for it, the open one and another. */
+export const OPEN_WRITE_TIMEOUT_MS = 1_500;
+const WRITE_TIMEOUT_MS = 3_000;
 
 export interface YesNoQuestion {
   instructions: string;

@@ -25,6 +25,12 @@ export function isKeyBall({ wicket, runs }: BallMessage): boolean {
   return wicket !== null || runs.bat === 6;
 }
 
+/** The models that may write about a ball, in the order they are asked. There is time for two. */
+export function turnsFor<T>(ball: BallMessage, { main, second, open }: { main: T; second: T | null; open: T | null }): T[] {
+  const turns = isKeyBall(ball) ? [main, open] : [open, ball.seq % 2 === 1 ? main : (second ?? main)];
+  return turns.filter((turn) => turn !== null);
+}
+
 export function instructionsFor(ball: BallMessage): string {
   return isKeyBall(ball) ? DRAMATIC : ORDINARY;
 }
@@ -43,6 +49,8 @@ export interface CommentatorOptions {
   dailyCap: number;
   /** Another model, for every second ordinary ball. A ball comes 24 times a minute, and Google's free limit is 15 for each model. */
   second?: { write: Write; dailyCap: number } | null;
+  /** A model with a wide free limit that is often busy. It is asked first for an ordinary ball, and saves the small limits of the others. */
+  open?: { write: Write; dailyCap: number } | null;
   tell: (event: MatchEvent) => Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -56,21 +64,35 @@ export interface Commentator {
   keepFilling: (matchId: string, everyMs?: number) => { stop(): Promise<void> };
 }
 
-export function createCommentator({ pool, write, watched, dailyCap, second = null, tell, onError }: CommentatorOptions): Commentator {
+export function createCommentator({ pool, write, watched, dailyCap, second = null, open = null, tell, onError }: CommentatorOptions): Commentator {
   async function writtenLine(ball: BallMessage): Promise<{ text: string; source: "live" } | null> {
     if (write === null) return null;
-    const key = isKeyBall(ball);
-    // Ordinary balls stop at half of the day's calls, so that wickets and sixes still have the other half.
-    const first = { write, purpose: "commentary", cap: key ? dailyCap : Math.floor(dailyCap / 2) };
-    const by = key || second === null || ball.seq % 2 === 1 ? first : { write: second.write, purpose: "commentary_second", cap: second.dailyCap };
+    const turns = turnsFor(ball, {
+      // Ordinary balls stop at half of the day's calls, so that wickets and sixes still have the other half.
+      main: { write, purpose: "commentary", cap: isKeyBall(ball) ? dailyCap : Math.floor(dailyCap / 2) },
+      second: second && { write: second.write, purpose: "commentary_second", cap: second.dailyCap },
+      open: open && { write: open.write, purpose: "commentary_open", cap: open.dailyCap },
+    });
+    // Asked before anything is counted, so a ball that nobody sees costs nothing.
+    if (!(await isSeen())) return null;
+    for (const turn of turns) {
+      try {
+        if (!(await takeCall(pool, turn.purpose, turn.cap))) continue;
+        const text = await turn.write(instructionsFor(ball), describe(ball));
+        if (isAcceptable(text, ball)) return { text, source: "live" };
+      } catch (error) {
+        onError(error);
+      }
+    }
+    return null;
+  }
+
+  async function isSeen(): Promise<boolean> {
     try {
-      // The count comes last, so a ball that nobody sees costs nothing.
-      if (!(await watched()) || !(await takeCall(pool, by.purpose, by.cap))) return null;
-      const text = await by.write(instructionsFor(ball), describe(ball));
-      return isAcceptable(text, ball) ? { text, source: "live" } : null;
+      return await watched();
     } catch (error) {
       onError(error);
-      return null;
+      return false;
     }
   }
 

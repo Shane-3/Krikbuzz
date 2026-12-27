@@ -47,6 +47,7 @@ function commentator(options: Partial<CommentatorOptions> = {}) {
 }
 
 const second = (dailyCap: number) => ({ write: createWriter({ apiKey: "test-key", model: "second-model", baseUrl: gemini.url, timeoutMs: 300 }), dailyCap });
+const open = (dailyCap: number) => ({ write: createWriter({ apiKey: "test-key", model: "open-model", baseUrl: gemini.url, timeoutMs: 100 }), dailyCap });
 const usage = async () => Object.fromEntries((await db.pool.query<{ purpose: string; calls: number }>("SELECT purpose, calls FROM ai_usage")).rows.map(({ purpose, calls }) => [purpose, calls]));
 const stored = async () =>
   (await db.pool.query<{ seq: string; text: string; source: string }>("SELECT seq, text, source FROM commentary ORDER BY seq")).rows.map((row) => ({ ...row, seq: Number(row.seq) }));
@@ -129,6 +130,45 @@ describe("what the AI writes", () => {
     for (const ball of key) await onBall(ball);
     expect(await usage()).toEqual({ commentary: 12, commentary_second: 3 });
     expect(told.filter(({ source }) => source === "bank")).toHaveLength(balls.length - 15);
+  });
+
+  it("comes first from the open model for an ordinary ball, so the small limits of the others last longer (M6.7)", async () => {
+    const { onBall } = commentator({ second: second(1_000), open: open(1_000) });
+    const balls = await bowlBalls(db.pool, 30, EVENTFUL);
+    for (const ball of balls) await onBall(ball);
+    expect(gemini.calls.map(({ body }) => body.model)).toEqual(balls.map((ball) => (isKey(ball) ? "gemini-3.5-flash-lite" : "open-model")));
+    expect(told.every(({ source }) => source === "live")).toBe(true);
+  });
+
+  it.each([
+    ["is busy", (_call, res) => res.writeHead(503).end("{}")],
+    ["never answers", () => undefined],
+    ["writes something that is not in the ball", writing("Kohli would be proud of that.")],
+  ] satisfies [string, FakeGemini["reply"]][])("comes from the next model if the first one %s", async (_what, broken) => {
+    const balls = await bowlBalls(db.pool, 30, EVENTFUL);
+    const { onBall } = commentator({ second: second(1_000), open: open(1_000) });
+    const asked = async (model: string, ball: (typeof balls)[number] | undefined) => {
+      if (ball === undefined) throw new Error("no such ball");
+      gemini.calls.length = 0;
+      gemini.reply = (call, res) => {
+        (call.body.model === model ? broken : writing("What a moment."))(call, res);
+      };
+      await onBall(ball);
+      expect(told.at(-1)).toMatchObject({ ballSeq: ball.seq, source: "live" });
+      return gemini.calls.map(({ body }) => body.model);
+    };
+    const ordinary = balls.filter((ball) => !isKey(ball));
+    expect(await asked("open-model", ordinary.find(({ seq }) => seq % 2 === 0))).toEqual(["open-model", "second-model"]);
+    expect(await asked("open-model", ordinary.find(({ seq }) => seq % 2 === 1))).toEqual(["open-model", "gemini-3.5-flash-lite"]);
+    expect(await asked("gemini-3.5-flash-lite", balls.find(isKey))).toEqual(["gemini-3.5-flash-lite", "open-model"]);
+  });
+
+  it("goes on from the open model when the others are used up, and each keeps its own cap", async () => {
+    const { onBall } = commentator({ dailyCap: 2, second: second(0), open: open(20) });
+    const balls = await bowlBalls(db.pool, 30, EVENTFUL);
+    for (const ball of balls) await onBall(ball);
+    expect(await usage()).toEqual({ commentary: 2, commentary_open: 20 });
+    expect(told.filter(({ source }) => source === "live")).toHaveLength(22);
   });
 
   it("is sent the ball and no more, with the key in a header, and Google is told not to keep it", async () => {

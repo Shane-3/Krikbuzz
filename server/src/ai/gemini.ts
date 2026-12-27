@@ -4,6 +4,8 @@ const GOOGLE = "https://generativelanguage.googleapis.com";
 export const DECISION_MODEL = "gemini-decision-2";
 const TIMEOUT_MS = 1_500;
 export const WRITING_MODEL = "gemini-3.5-flash-lite";
+/** As quick, and with a free limit of its own. */
+export const SECOND_WRITING_MODEL = "gemini-3.1-flash-lite";
 /** A line must reach the fans within 5 s of its ball (M6.1). */
 const WRITE_TIMEOUT_MS = 4_000;
 

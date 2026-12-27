@@ -11,10 +11,28 @@ import { repeat } from "./repeat.js";
 const MAX_LENGTH = 72;
 const FILL_MS = 15_000;
 
-export const INSTRUCTIONS = `You are a cricket commentator on live television. Say one short sentence, at most 10 words, about the ball you are given.
-Bring out the drama. The viewer already sees the facts, so do not list them.
+const say = (mood: string) => `You are a cricket commentator on live television. Say one short sentence, at most 10 words, about the ball you are given.
+${mood} The viewer already sees the facts, so do not list them.
 Use only the names and facts given. Never mention any other player, team, place, score, record or number, and do not use the word "one".
 Plain words only: no contractions, no apostrophes, no quotation marks, no emoji. Do not write he, she, his or her.`;
+/** For a wicket or a six. */
+const DRAMATIC = say("Bring out the drama.");
+/** For any other ball. With the drama of a wicket, every push for a single would sound like the end of the world. */
+const ORDINARY = say("Match the mood to the ball: a quiet ball gets a calm, dry remark, a boundary gets some joy.");
+
+/** The balls a fan remembers. */
+export function isKeyBall({ wicket, runs }: BallMessage): boolean {
+  return wicket !== null || runs.bat === 6;
+}
+
+export function instructionsFor(ball: BallMessage): string {
+  return isKeyBall(ball) ? DRAMATIC : ORDINARY;
+}
+
+/** If a written line fits its row and says nothing that the ball does not (M6.3). */
+export function isAcceptable(text: string, ball: BallMessage): boolean {
+  return text.length <= MAX_LENGTH && isGrounded(text, factsOf(ball));
+}
 
 export interface CommentatorOptions {
   pool: pg.Pool;
@@ -23,6 +41,8 @@ export interface CommentatorOptions {
   /** If any fan is connected, to any instance. With nobody there, a written line would waste the free limit. */
   watched: () => Promise<boolean>;
   dailyCap: number;
+  /** Another model, for every second ordinary ball. A ball comes 24 times a minute, and Google's free limit is 15 for each model. */
+  second?: { write: Write; dailyCap: number } | null;
   tell: (event: MatchEvent) => Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -36,14 +56,18 @@ export interface Commentator {
   keepFilling: (matchId: string, everyMs?: number) => { stop(): Promise<void> };
 }
 
-export function createCommentator({ pool, write, watched, dailyCap, tell, onError }: CommentatorOptions): Commentator {
+export function createCommentator({ pool, write, watched, dailyCap, second = null, tell, onError }: CommentatorOptions): Commentator {
   async function writtenLine(ball: BallMessage): Promise<{ text: string; source: "live" } | null> {
-    if (write === null || (ball.wicket === null && ball.runs.bat !== 6)) return null;
+    if (write === null) return null;
+    const key = isKeyBall(ball);
+    // Ordinary balls stop at half of the day's calls, so that wickets and sixes still have the other half.
+    const first = { write, purpose: "commentary", cap: key ? dailyCap : Math.floor(dailyCap / 2) };
+    const by = key || second === null || ball.seq % 2 === 1 ? first : { write: second.write, purpose: "commentary_second", cap: second.dailyCap };
     try {
       // The count comes last, so a ball that nobody sees costs nothing.
-      if (!(await watched()) || !(await takeCall(pool, "commentary", dailyCap))) return null;
-      const text = await write(INSTRUCTIONS, describe(ball));
-      return text.length <= MAX_LENGTH && isGrounded(text, factsOf(ball)) ? { text, source: "live" } : null;
+      if (!(await watched()) || !(await takeCall(pool, by.purpose, by.cap))) return null;
+      const text = await by.write(instructionsFor(ball), describe(ball));
+      return isAcceptable(text, ball) ? { text, source: "live" } : null;
     } catch (error) {
       onError(error);
       return null;
@@ -101,11 +125,26 @@ async function store(pool: pg.Pool, { matchId, ballSeq, text, source }: Omit<Com
 }
 
 /** The ball for the model: what it may use, and nothing that would tempt it to say more. */
-export function describe({ batter, bowler, shot, zone, wicket }: BallMessage): string {
-  if (wicket === null) return JSON.stringify({ event: "six", batter: surname(batter), bowler: surname(bowler), shot, hitOver: zone });
+export function describe(ball: BallMessage): string {
+  const { batter, bowler, runs, extraType, shot, zone, wicket } = ball;
+  if (wicket === null) {
+    const hit = runs.bat > 0;
+    // On a wide or a bye the shot is only a bat that missed, and a ball that was stopped went nowhere.
+    const stroke = hit ? { shot, [runs.bat === 6 ? "hitOver" : "hitTo"]: zone } : extraType === null ? { shot } : {};
+    return JSON.stringify({ event: eventOf(ball), batter: surname(batter), bowler: surname(bowler), ...stroke });
+  }
   const { kind, playerOut, fielder } = wicket;
   const by = fielder === null ? {} : { fielder: surname(fielder) };
   // The bowler has no part in a run out, and the shot says little about it.
   if (kind === "run_out") return JSON.stringify({ event: "wicket", howOut: "run out", out: surname(playerOut), bowler: surname(bowler), ...by });
   return JSON.stringify({ event: "wicket", howOut: kind, out: surname(playerOut), bowler: surname(bowler), ...by, shot, ...(kind === "caught" ? { caughtAt: zone } : {}) });
+}
+
+const RUNS: Record<number, string> = { 0: "no run", 1: "a run", 2: "two runs", 3: "three runs", 4: "four", 6: "six" };
+
+function eventOf({ runs, extraType }: BallMessage): string {
+  const hit = RUNS[runs.bat] ?? "runs";
+  if (extraType === null) return hit;
+  if (extraType === "no_ball") return runs.bat > 0 ? `no-ball, hit for ${hit}` : "no-ball";
+  return extraType.replace("_", " ");
 }

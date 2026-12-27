@@ -217,7 +217,8 @@ One line per ball is 34,560 lines a day. Published free limits are far below tha
 | Model | Free limit found | Used for |
 |---|---|---|
 | Groq text models | 100 requests a day in the current docs table | Not used |
-| `gemini-3.5-flash-lite` | about 500 a day, 10 to 15 a minute (third-party figure) | Writing text |
+| `gemini-3.5-flash-lite` | about 500 a day (third-party figure), 15 a minute | Writing text |
+| `gemini-3.1-flash-lite` | 15 a minute (named in Google's own refusal, 27 December); the day's limit is not known | Commentary on every other ordinary ball |
 | `gemini-decision-2` | 10,000 a day, 200 a minute, 50,000 tokens a minute ([Google](https://aistudio.google.com/docs/rate-limits)) | Moderation, understanding questions |
 
 Check the real figures for your own project in AI Studio before relying on them. Limits live in environment variables, not in code.
@@ -225,12 +226,12 @@ Check the real figures for your own project in AI Studio before relying on them.
 ### Commentary
 
 1. **Bank.** `ai/bank.ts` holds 221 lines, by what happened and the shot, with named slots such as `{batter}`. An AI wrote them before release, and Shane reviews them. The ball's `seq` picks the line, so the choice is instant, works offline and is the same on both instances, and a line returns only after a full turn of its list.
-2. **Live.** For wickets and sixes, when at least one fan is connected and budget remains, `gemini-3.5-flash-lite` gets that ball's facts and 4 seconds. If its text passes the grounding check it is used; otherwise the bank line is. Fours and over ends are left to the bank, because the free limit would not last.
+2. **Live.** For every ball, when at least one fan is connected and budget remains, a Gemini model gets that ball's facts and 4 seconds. If its text passes the grounding check it is used; otherwise the bank line is. A ball falls 24 times a minute and each model allows 15 calls, so two models share the work: `gemini-3.5-flash-lite` takes wickets, sixes and the balls with an odd `seq`, `gemini-3.1-flash-lite` the others.
 3. **Template.** The bare facts, if a bank line needs something the ball does not have.
 
 `bowlNext` calls `onBall` after a ball is sent and does not wait for it, for the leader and an admin alike, so a slow AI cannot slow the match. The line is stored, then sent. The first line stored for a ball stays. If the app stops between a ball and its line, a check every 15 s fills the gap from the bank. Each line stores its `source`, and the page marks the ones an AI wrote live.
 
-**When the budget lasts.** A match has about 23 wickets and sixes. The cap of 400 calls a day (`AI_COMMENTARY_DAILY`) is therefore about 17 watched matches, or under 3 hours. That is why each instance with a fan keeps the key `watched:demo` alive in Redis, and nothing is asked without it. After the cap, every line comes from the bank until midnight in California. In a test, 18 calls within some seconds were answered in 0.9 s (median) and the rest refused with 429, so a burst from an admin also falls back to the bank.
+**When the budget lasts.** The first model has 400 calls a day (`AI_COMMENTARY_DAILY`), of which ordinary balls may use only half, and the second has 450 (`AI_COMMENTARY_SECOND_DAILY`). So every ball is written live for about the first 17 watched minutes of a day and every other one for about 20 more. The 200 calls kept back then last for wickets and sixes, about 23 a match, for over an hour. That is why each instance with a fan keeps the key `watched:demo` alive in Redis, and nothing is asked without it. After the caps, every line comes from the bank until midnight in California. A paid key needs no other code, only higher caps: a line takes about 150 to 250 tokens, so by Google's prices of 27 December an hour of watching costs roughly $0.20. At the pace of the match, 21 of 24 lines passed the check on 27 December (`npm run eval -- commentary`), half of them within 1 s. In an earlier test, 18 calls within some seconds were answered in 0.9 s (median) and the rest refused with 429, so a burst from an admin also falls back to the bank.
 
 ### Innings summary
 
@@ -325,7 +326,7 @@ PostgreSQL is not on this list: it handles one small write every 2.5 s however m
 |---|---|---|
 | Store before sending | A fan never sees a ball that did not happen | If PostgreSQL stops, the feed stops |
 | One server | Cheap, simple, 2 instances for real | One machine failing stops everything |
-| Commentary bank with live key moments | Every ball covered, no quota failure | Lines repeat over a long session |
+| Live commentary with a bank behind it | Every ball covered, no quota failure | After the free limit of the day, lines are prepared ones and repeat over a long session |
 | Ask uses fixed intents | Cannot invent a number | Unusual questions are refused |
 | Redis pub/sub with database repair | Simple and fast | Needs the gap check; Redis Streams would not |
 | Token in `localStorage` | Matches the Bearer contract | Exposed if script injection happened; CSP and escaping reduce the risk |

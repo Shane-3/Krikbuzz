@@ -158,10 +158,10 @@ describe("the commentary", () => {
     expect(read({ match }, { lines })).toMatch(/0\.2 .*Six\. Out of here! AI .*0\.1 .*Four\. Timed, not hit\. AI marks/);
   });
 
-  it("keeps its place free until it comes: two lines on the newest ball if an AI may write it, else one", () => {
+  it("keeps its place free until it comes: two lines on the newest ball, because an AI may write it, else one", () => {
     const places = (...what: What[]) => draw({ match: played(...what) }).match(/min-h-(12|6) text-muted/g);
     expect(places(1, 6, "W")).toEqual(["min-h-12 text-muted", "min-h-6 text-muted", "min-h-6 text-muted"]);
-    expect(places(6, 1)).toEqual(["min-h-6 text-muted", "min-h-6 text-muted"]);
+    expect(places(6, 1)).toEqual(["min-h-12 text-muted", "min-h-6 text-muted"]);
   });
 
   it("is text and never HTML", () => {

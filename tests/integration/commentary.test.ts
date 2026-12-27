@@ -46,6 +46,8 @@ function commentator(options: Partial<CommentatorOptions> = {}) {
   });
 }
 
+const second = (dailyCap: number) => ({ write: createWriter({ apiKey: "test-key", model: "second-model", baseUrl: gemini.url, timeoutMs: 300 }), dailyCap });
+const usage = async () => Object.fromEntries((await db.pool.query<{ purpose: string; calls: number }>("SELECT purpose, calls FROM ai_usage")).rows.map(({ purpose, calls }) => [purpose, calls]));
 const stored = async () =>
   (await db.pool.query<{ seq: string; text: string; source: string }>("SELECT seq, text, source FROM commentary ORDER BY seq")).rows.map((row) => ({ ...row, seq: Number(row.seq) }));
 /** With this seed the first ball is a wicket or a six, and so are 14 of the first 60. */
@@ -101,14 +103,32 @@ describe("one line for every ball (M6.1)", () => {
 });
 
 describe("what the AI writes", () => {
-  it("is asked for wickets and sixes only, and says so", async () => {
+  it("is asked for every ball, and says so", async () => {
     const { onBall } = commentator();
     const balls = await bowlBalls(db.pool, 30, EVENTFUL);
     for (const ball of balls) await onBall(ball);
-    const key = balls.filter(isKey).map(({ seq }) => seq);
-    expect(key.length).toBeGreaterThan(3);
-    expect(gemini.calls).toHaveLength(key.length);
-    expect((await stored()).filter(({ source }) => source === "live")).toEqual(key.map((seq) => ({ seq, text: "What a moment.", source: "live" })));
+    expect(gemini.calls).toHaveLength(30);
+    expect(await stored()).toEqual(balls.map(({ seq }) => ({ seq, text: "What a moment.", source: "live" })));
+  });
+
+  it("comes from two models in turn, and from the first for each wicket and six, because each model has a limit of its own", async () => {
+    const { onBall } = commentator({ second: second(1_000) });
+    const balls = await bowlBalls(db.pool, 30, EVENTFUL);
+    for (const ball of balls) await onBall(ball);
+    expect(gemini.calls.map(({ body }) => body.model)).toEqual(balls.map((ball) => (isKey(ball) || ball.seq % 2 === 1 ? "gemini-3.5-flash-lite" : "second-model")));
+    expect((await usage()).commentary_second).toBe(gemini.calls.filter(({ body }) => body.model === "second-model").length);
+  });
+
+  it("keeps half of the day for wickets and sixes (M6.7)", async () => {
+    const { onBall } = commentator({ dailyCap: 12, second: second(3) });
+    const balls = await bowlBalls(db.pool, 60, EVENTFUL);
+    const ordinary = balls.filter((ball) => !isKey(ball));
+    const key = balls.filter(isKey);
+    for (const ball of ordinary) await onBall(ball);
+    expect(await usage()).toEqual({ commentary: 6, commentary_second: 3 });
+    for (const ball of key) await onBall(ball);
+    expect(await usage()).toEqual({ commentary: 12, commentary_second: 3 });
+    expect(told.filter(({ source }) => source === "bank")).toHaveLength(balls.length - 15);
   });
 
   it("is sent the ball and no more, with the key in a header, and Google is told not to keep it", async () => {

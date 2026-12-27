@@ -6,7 +6,7 @@ import { pino } from "pino";
 import { z } from "zod";
 import { createAsker } from "./ai/ask/ask.js";
 import { createCommentator } from "./ai/commentary.js";
-import { createChooser, createGemini, createWriter } from "./ai/gemini.js";
+import { createChooser, createGemini, createWriter, SECOND_WRITING_MODEL } from "./ai/gemini.js";
 import { createSummarizer, SUMMARY_WRITER } from "./ai/summary.js";
 import { createModerator } from "./chat/moderation.js";
 import { MIGRATIONS_DIR, migrate } from "./db/migrate.js";
@@ -39,6 +39,8 @@ const env = z
     AI_ASK_DAILY: z.coerce.number().int().min(0).default(3_000),
     // Google does not publish the free limit of the writing model. Others report about 500 a day.
     AI_COMMENTARY_DAILY: z.coerce.number().int().min(0).default(400),
+    // The same, for the second model, which writes for every other ordinary ball.
+    AI_COMMENTARY_SECOND_DAILY: z.coerce.number().int().min(0).default(450),
     // Two for a match, and the same model as commentary, so they share its limit.
     AI_SUMMARY_DAILY: z.coerce.number().int().min(0).default(80),
     LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -82,6 +84,7 @@ const commentator = createCommentator({
   write: env.GEMINI_API_KEY === "" ? null : createWriter({ apiKey: env.GEMINI_API_KEY }),
   watched: () => isWatched(redis, "demo"),
   dailyCap: env.AI_COMMENTARY_DAILY,
+  second: { write: createWriter({ apiKey: env.GEMINI_API_KEY, model: SECOND_WRITING_MODEL }), dailyCap: env.AI_COMMENTARY_SECOND_DAILY },
   tell: sender.tell,
   onError: (error) => {
     logger.error({ err: error }, "commentary");

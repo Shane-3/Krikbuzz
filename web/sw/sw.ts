@@ -25,6 +25,31 @@ self.addEventListener("fetch", (event) => {
   else if (pathname.startsWith("/assets/")) event.respondWith(caches.match(request, { ignoreVary: true }).then((kept) => kept ?? fetch(request)));
 });
 
+self.addEventListener("push", (event) => {
+  event.waitUntil(showWicket());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(showPage());
+});
+
+/** The message is empty: it only says that a wicket fell, and the server says which (B3). A browser takes the right to push away if nothing is shown. */
+async function showWicket(): Promise<void> {
+  const answer = await fetch("/api/matches/demo/wicket", { signal: AbortSignal.timeout(PATIENCE_MS) })
+    .then((response) => response.json() as Promise<{ wicket: { text: string; score: string } | null }>)
+    .catch(() => null);
+  const wicket = answer?.wicket ?? null;
+  // One tag, so that a wicket takes the place of the one before it and they do not pile up.
+  const options = { body: wicket?.score ?? "Open the match to see who is out.", tag: "wicket", renotify: true, icon: "/icon-192.png" };
+  await self.registration.showNotification(wicket === null ? "Wicket" : `Wicket. ${wicket.text}`, options);
+}
+
+async function showPage(): Promise<void> {
+  const [open] = await self.clients.matchAll({ type: "window" });
+  await (open === undefined ? self.clients.openWindow("/") : open.focus());
+}
+
 async function openPage(event: FetchEvent): Promise<Response> {
   const loading = fetch(event.request);
   event.waitUntil(loading.then((response) => keepPage(response.clone())).catch(() => undefined));

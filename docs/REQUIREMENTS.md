@@ -22,7 +22,7 @@ Paths, field names and tool names are fixed. Do not rename them.
 | `POST /api/matches/:id/simulate` `{count?,outcome?}` | admin | 200 `{balls:[...]}` | 400, 401 no token, 403 fan, 404, 429 |
 | `WS /ws?matchId=<id>&since=<seq>` | open | messages below | close code 4404 for an unknown match |
 
-Added for our own client: `GET /api/me`, `GET /api/matches/:id` (snapshot), `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/summaries`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`.
+Added for our own client: `GET /api/me`, `GET /api/matches/:id` (snapshot), `GET /api/matches/:id/scorecard`, `GET /api/matches/:id/summaries`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/predictions/me`, `GET /api/push/key`, `POST /api/matches/:id/push`, `GET /api/matches/:id/wicket`.
 
 Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predict over 14."}}`.
 
@@ -83,6 +83,8 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | What does `round_end` carry? | `matchId`, `ballSeq` of the last ball, `round` and `result`, such as "Falcons won by 3 wickets". It is sent once the next match is open, so the scorecard then has this one as `last`. A lost one is not sent again; the balls tell the same |
 | What does `summary` carry? | `matchId`, `ballSeq` of the ball that ended the innings, `round`, `innings`, `summary`, `highlights` (always 3 texts) and `source`: `live` (an AI worded the highlights) or `template` (code did). Code chooses the highlights and writes the summary and every number and name, for both |
 | Where is the summary of an earlier innings? | `GET /api/matches/:id/summaries`, open to everyone, gives `{summaries:[...]}`: those of the match in play and the one before it, oldest first. 404 for an unknown match |
+| How are notifications turned on? | `POST /api/matches/:id/push` with `{endpoint, on}`, where `endpoint` is the address that the browser got from its push service, gives `{round}`: the match they are on for, or `null`. No account is needed. 400 for any address but those of Google, Mozilla, Apple and Microsoft, and 429 after 10 changes a minute from one address. `GET /api/push/key` gives `{key}` for the browser |
+| What does a notification carry? | Nothing. It wakes the page, which asks `GET /api/matches/:id/wicket` for `{wicket: {text, score}}`, or `null` before the first wicket |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
 | A wicket on the ball that wins the match | Not simulated: the winning run ends the match, as Law 16 says. The engine still accepts one, because it must read older balls |
@@ -179,7 +181,7 @@ Cricket rules the engine must get right: byes and leg byes are not charged to th
 | G2 | Summary with exactly 3 highlights when an innings ends, checked like commentary | unit; soak |
 | B1 | PWA opens the last scorecard with no network, showing how old it is. The network is always tried first, so nobody stays on an old version | Playwright offline |
 | B2 | Ask by voice, with the answer read aloud; the button is hidden where the browser has no support | Playwright with a stand-in for the speech service; manual on Chrome for Android |
-| B3 | Push for wickets, only after the fan asks for it | manual on Android |
+| B3 | Push for wickets, only after the fan asks for it, and for the match in play only | integration with a stand-in for the push service; run once with the real one of Microsoft; manual on Android |
 
 ## 4. Quality limits
 

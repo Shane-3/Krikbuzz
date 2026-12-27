@@ -12,6 +12,7 @@ import { createApp } from "../../../server/src/http/app.js";
 import { createHub, type Hub } from "../../../server/src/live/hub.js";
 import { readReplay, type ReadReplay } from "../../../server/src/live/replay.js";
 import { serveSockets, type SocketLimits } from "../../../server/src/live/sockets.js";
+import { createPusher } from "../../../server/src/push/push.js";
 import { createRedis } from "../../../server/src/redis/client.js";
 import { createLimiter } from "../../../server/src/redis/rateLimit.js";
 import { logLines, serve, type Served } from "./http.js";
@@ -88,7 +89,7 @@ export async function startTestApp(pool: pg.Pool, options: TestAppOptions = {}):
   const { onInningsEnd } = createSummarizer(noAi);
   const moderate = createModerator({ pool, decide, dailyCap: 1000, onError });
   const ask = createAsker({ pool, choose: options.choose ?? null, dailyCap: 1000, onError });
-  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, ask, tell, publish, ...(options.commentary && { onBall, onInningsEnd }), webDir: options.webDir ?? null }));
+  const served = await serve(createApp({ pool, logger, jwtSecret: TEST_JWT_SECRET, limiter: createLimiter(redis, onError), moderate, ask, pushKey: createPusher({ pool, secret: TEST_JWT_SECRET, onError }).key, tell, publish, ...(options.commentary && { onBall, onInningsEnd }), webDir: options.webDir ?? null }));
   const sockets = limits === false ? null : serveSockets(served.server, hub, limits);
   return {
     url: served.url,

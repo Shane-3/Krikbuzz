@@ -70,6 +70,9 @@ const Commentary = z.strictObject({ type: z.literal("commentary"), matchId: text
 export const CommentaryList = z.strictObject({ commentary: z.array(Commentary) });
 const Summary = z.strictObject({ type: z.literal("summary"), matchId: text, ballSeq: z.int().min(1), round: z.int().min(1), innings: Innings, summary: text, highlights: z.tuple([text, text, text]), source: z.enum(["live", "template"]) });
 export const Summaries = z.strictObject({ summaries: z.array(Summary).max(4) });
+export const PushKey = z.strictObject({ key: z.string().regex(/^[\w-]{87}$/) });
+export const Pushed = z.strictObject({ round: z.int().min(1).nullable() });
+export const Wicket = z.strictObject({ wicket: z.strictObject({ text, score: text }).nullable() });
 export const Answer = z.strictObject({ answer: text, from: text.nullable() });
 
 /** Everything the WebSocket may send. Only a ball has `seq`, which strictObject makes sure of. */

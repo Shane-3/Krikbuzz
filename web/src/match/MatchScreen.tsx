@@ -1,4 +1,6 @@
 import { formatOvers, type SummaryMessage } from "@krikbuzz/shared";
+import type { Alerts } from "../alerts/alerts.js";
+import { WicketSwitch } from "../alerts/WicketSwitch.js";
 import type { SignedIn } from "../account/session.js";
 import type { AskState } from "../ask/ask.js";
 import { AskPanel } from "../ask/AskPanel.js";
@@ -46,10 +48,12 @@ interface MatchScreenProps {
   ask: AskState;
   last: LastMatchState;
   summaries: readonly SummaryMessage[];
+  /** Null where the browser has no notifications. */
+  alerts: Alerts | null;
   actions: FanActions;
 }
 
-export function MatchScreen({ state, user, game, chat, lines, ask, last, summaries, actions }: MatchScreenProps) {
+export function MatchScreen({ state, user, game, chat, lines, ask, last, summaries, alerts, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
   const [every, setEvery] = useEveryBall();
@@ -100,6 +104,7 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, summari
               tabs={[
                 { name: "Balls", panel: match !== null && (
                     <>
+                      {alerts !== null && <WicketSwitch alerts={alerts} round={match.round} />}
                       <BallFeed key={match.round} round={match.round} balls={match.balls} lines={lines} summaries={summaries} />
                       <Switch label="Screen reader says every ball" on={every} onChange={setEvery} />
                     </>

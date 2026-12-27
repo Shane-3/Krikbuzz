@@ -41,6 +41,7 @@ function draw(state: Partial<StreamState>, { user, game, chat, lines, ask, last,
       ask={{ answers: [], draft: "", asking: null, problem: null, waitS: 0, ...ask }}
       last={{ card: null, status: "ready", ...last }}
       summaries={summaries ?? []}
+      alerts={null}
       actions={actions}
     />,
   );

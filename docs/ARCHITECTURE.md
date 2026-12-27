@@ -187,6 +187,7 @@ erDiagram
 | `chat_messages` | `id` | 1 to 280 characters |
 | `innings_summaries` | `(match_id, round, innings)` | exactly 3 highlights |
 | `ai_usage` | `(day, purpose)` | daily call counts |
+| `push_subscriptions` | `(endpoint)` | phones that asked for the wickets of the match in play; no account or name |
 
 The full schema is in Appendix A.
 
@@ -323,6 +324,13 @@ PostgreSQL is not on this list: it handles one small write every 2.5 s however m
 ### Asking by voice (B2)
 
 The browser turns speech into text (`SpeechRecognition`, in Indian English), and the text goes the way of a typed question, so voice adds no server code and no new way to get a wrong number. In Chrome, Google's servers hear the audio; ours never do. Without support, as in Firefox, there is no button.
+
+### Notifications for wickets (B3)
+
+- Web Push without a library (`push/push.ts`). A message is empty, so it needs no encryption: it wakes the service worker, which asks the server for the last wicket. The request is signed (VAPID) with a key pair made from `JWT_SECRET`, so both instances have the same one and there is no second secret. A new `JWT_SECRET` ends all subscriptions.
+- They are for the match in play only. A match has a wicket every 40 s or so and never stops, so a subscription without an end would wake a phone for weeks. Rows of earlier rounds are deleted at the next wicket, and those of phones that are gone at once.
+- The server calls an address that a browser gave it, so it accepts only those of the four known push services, over HTTPS, and follows no redirect. Otherwise anyone could make it call a machine inside the network.
+- `onBall` starts it after the ball is stored and sent, beside commentary, and nothing waits for it.
 
 ### Without a network (B1)
 
@@ -486,4 +494,14 @@ CREATE TABLE ai_usage (
   calls   int  NOT NULL DEFAULT 0,
   PRIMARY KEY (day, purpose)
 );
+
+-- Phones that asked to hear of each wicket (B3). For one match only: rows of an earlier round are deleted.
+-- An endpoint is a secret of its fan, because whoever has it can send to the phone. No name or account is kept with it.
+CREATE TABLE push_subscriptions (
+  endpoint   text PRIMARY KEY CHECK (char_length(endpoint) <= 1000),
+  match_id   text NOT NULL REFERENCES matches(id),
+  round      int  NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX push_subscriptions_round ON push_subscriptions (match_id, round);
 ```

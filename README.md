@@ -25,7 +25,7 @@ State on 27 December 2026.
 | Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
 | B1 Offline scorecard, and a page that can be installed | Built | Tests in Chrome open the page with no network, and replace a kept page by a new version |
 | B2 Ask by voice | Built, partly checked | Tests in Chrome with a stand-in for the speech service. Not yet tried with a real voice |
-| B3 Push for wickets | Not built | |
+| B3 Notifications for wickets | Built, partly checked | Tests with a stand-in for the push service. With the real one of Microsoft, Edge on Windows showed a wicket 0.7 s after the ball. Not yet tried on a phone |
 
 ## Known limits
 
@@ -148,4 +148,5 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-27 | Offline scorecard (B1) | Wrote failing tests, then the service worker without a library, the match and the last scorecard kept on the phone, the manifest and the icons; the network always comes first, so that no fan stays on an old version | Approved it as the first bonus, and its release if the checks pass |
 | 2026-12-27 | Ask by voice (B2) | Wrote failing tests, then the microphone in the Ask panel and the spoken answer, with nothing new on the server; found in its own code that the button would have kept the number of an old match | Asked for every gap against the brief to be closed |
 | 2026-12-27 | Screen reader setting (M7.4) | Built the setting that DESIGN.md promised and the page did not have: a screen reader can say every ball. The layout test showed that its first box was too small to tap | Asked for every gap against the brief to be closed |
+| 2026-12-27 | Notifications for wickets (B3) | Wrote failing tests, then web push without a library: empty signed messages, a list of the four push services that may be called, and subscriptions that end with the match; removed a contact address of Shane's from its own first version before anything was sent; tried it with real push services | Asked for every gap against the brief to be closed |
 | 2026-12-27 | Ask: teams by role and follow-up questions (M6.4 to M6.6) | Found why "the current batting team" was answered for the whole match: code read a side only from its name and dropped the rest; wrote failing tests, then the sides by role, and code that joins a question to the ones before it, so that the AI still writes nothing and sees no earlier answer; planted 13 faults, and all were caught; measured 158 questions again with the real model | Found both faults by asking on the live link; approved the optional `earlier` field and the release |

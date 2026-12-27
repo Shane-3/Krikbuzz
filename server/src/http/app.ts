@@ -16,6 +16,7 @@ import { chatRouter } from "./chat.js";
 import { HttpError, errorBody, toHttpError } from "./errors.js";
 import { matchesRouter } from "./matches.js";
 import { predictionsRouter } from "./predictions.js";
+import { pushRouter } from "./push.js";
 import { simulateRouter } from "./simulate.js";
 
 export interface AppOptions {
@@ -27,6 +28,8 @@ export interface AppOptions {
   moderate: Moderate;
   /** Answers a question about a match. */
   ask: Ask;
+  /** The public key for notifications. */
+  pushKey: string;
   /** Sends a chat message, or the result of an over, to the fans of every instance. */
   tell: (event: MatchEvent) => Promise<void>;
   /** Sends a stored ball to the fans of every instance. */
@@ -40,7 +43,7 @@ export interface AppOptions {
 }
 
 /** The HTTP API. It is built here and started in main.ts, so tests can serve it on a free port. */
-export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tell, publish, onBall, onInningsEnd, webDir }: AppOptions): Express {
+export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, pushKey, tell, publish, onBall, onInningsEnd, webDir }: AppOptions): Express {
   const app = express();
   // Caddy connects from a private address and adds the fan's address to X-Forwarded-For. Only private
   // addresses are believed, so req.ip is the last public one, and a false one sent by a client is ignored.
@@ -66,6 +69,10 @@ export function createApp({ pool, logger, jwtSecret, limiter, moderate, ask, tel
   };
   app.use("/api/matches", chatRouter({ pool, tokens, limiter, moderate, tell, onError: report("chat"), onUnchecked }));
   app.use("/api/matches", askRouter({ pool, tokens, limiter, ask }));
+  app.get("/api/push/key", (_req, res) => {
+    res.json({ key: pushKey });
+  });
+  app.use("/api/matches", pushRouter({ pool, limiter }));
 
   if (webDir !== null) app.use(webApp(webDir));
 

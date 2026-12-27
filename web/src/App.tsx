@@ -1,5 +1,6 @@
 import type { MatchEvent } from "@krikbuzz/shared";
 import { useEffect, useState } from "react";
+import { createAlerts, pushBrowser } from "./alerts/alerts.js";
 import { createSession } from "./account/session.js";
 import { SignIn } from "./account/SignIn.js";
 import { WaitingPick } from "./account/WaitingPick.js";
@@ -25,6 +26,8 @@ const ask = createAsk(MATCH_ID, session.call);
 const commentary = createCommentary(MATCH_ID, callApi);
 const lastMatch = createLastMatch(MATCH_ID, callApi, phoneStorage);
 const summaries = createSummaries(MATCH_ID, callApi);
+const browser = pushBrowser();
+const alerts = browser === null ? null : createAlerts(MATCH_ID, callApi, browser, phoneStorage);
 
 function receive(event: MatchEvent): void {
   if (event.type === "leaderboard") game.receive(event);
@@ -122,7 +125,7 @@ export function App() {
   };
   return (
     <>
-      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} last={useStore(lastMatch)} summaries={useStore(summaries)} actions={actions} />
+      <MatchScreen state={state} user={signedIn?.user ?? null} game={useStore(game)} chat={useStore(chat)} lines={useStore(commentary)} ask={useStore(ask)} last={useStore(lastMatch)} summaries={useStore(summaries)} alerts={alerts} actions={actions} />
       {sheet !== null && (
         <SignIn
           start={sheet.pick === undefined && sheet.question === undefined ? "login" : "signup"}

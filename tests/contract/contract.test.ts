@@ -113,6 +113,17 @@ describe("the match", () => {
     fails(await get(`${NOWHERE}/commentary`), 404, "not_found");
   });
 
+  it("POST /api/matches/:id/push turns notifications on and off, for the address of a push service only", async () => {
+    good(await get("/api/push/key"), 200, shapes.PushKey);
+    good(await get(`${DEMO}/wicket`), 200, shapes.Wicket);
+    fails(await get(`${NOWHERE}/wicket`), 404, "not_found");
+    const endpoint = "https://fcm.googleapis.com/fcm/send/contract-test";
+    expect(good(await post(`${DEMO}/push`, { endpoint, on: true }), 200, shapes.Pushed).round).not.toBeNull();
+    expect(good(await post(`${DEMO}/push`, { endpoint, on: false }), 200, shapes.Pushed).round).toBeNull();
+    fails(await post(`${DEMO}/push`, { endpoint: "https://example.com/x", on: true }), 400, "invalid");
+    fails(await post(`${NOWHERE}/push`, { endpoint, on: true }), 404, "not_found");
+  });
+
   it("GET /api/matches/:id/scorecard gives the match in play and the last one", async () => {
     const { match } = good(await get(DEMO), 200, shapes.Snapshot);
     const { scorecard, last } = good(await get(`${DEMO}/scorecard`), 200, shapes.Scorecards);

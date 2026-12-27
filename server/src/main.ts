@@ -1,6 +1,7 @@
 // The app process: migrations, the HTTP API and the live match. npm run dev runs it, watching.
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { BallMessage } from "@krikbuzz/shared";
 import pg from "pg";
 import { pino } from "pino";
 import { z } from "zod";
@@ -17,6 +18,7 @@ import { createSender } from "./live/bus.js";
 import { startRealtime } from "./live/realtime.js";
 import { ELECTION_MS, LIVE_TICK_MS, startLive } from "./match/live.js";
 import { announceOver } from "./play/announce.js";
+import { createPusher } from "./push/push.js";
 import { createRedis } from "./redis/client.js";
 import { createLimiter } from "./redis/rateLimit.js";
 
@@ -92,6 +94,18 @@ const commentator = createCommentator({
 });
 const lineKeeper = commentator.keepFilling("demo");
 
+const pusher = createPusher({
+  pool,
+  secret: env.JWT_SECRET,
+  onError: (error) => {
+    logger.error({ err: error }, "push");
+  },
+});
+/** What follows a ball that is stored and sent. Neither waits for the other. */
+const onBall = async (ball: BallMessage) => {
+  await Promise.all([commentator.onBall(ball), pusher.onBall(ball)]);
+};
+
 const summarizer = createSummarizer({
   pool,
   write: env.GEMINI_API_KEY === "" ? null : createWriter({ apiKey: env.GEMINI_API_KEY, ...SUMMARY_WRITER }),
@@ -104,7 +118,7 @@ const summarizer = createSummarizer({
 });
 const summaryKeeper = summarizer.keepFilling("demo");
 
-const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, ask, tell: sender.tell, publish: sender.publish, onBall: commentator.onBall, onInningsEnd: summarizer.onInningsEnd, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
+const app = createApp({ pool, logger, jwtSecret: env.JWT_SECRET, limiter: createLimiter(redis, onRedisError), moderate, ask, pushKey: pusher.key, tell: sender.tell, publish: sender.publish, onBall, onInningsEnd: summarizer.onInningsEnd, webDir: existsSync(WEB_DIR) ? WEB_DIR : null });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "listening");
 });
@@ -128,7 +142,7 @@ const live = startLive({
   tickMs: LIVE_TICK_MS,
   electionMs: ELECTION_MS,
   publish: sender.publish,
-  onBall: commentator.onBall,
+  onBall,
   onOverEnd: (ball) => announceOver(pool, ball, sender.tell),
   onInningsEnd: summarizer.onInningsEnd,
   onRoundEnd: sender.tell,

@@ -33,10 +33,22 @@ function receive(event: MatchEvent): void {
   if (event.type === "summary") summaries.receive(event);
 }
 
+/** Only the newest answer matters, so one that is still being read is cut off. */
+function say(text: string): void {
+  // Not every browser has a voice. The answer is on the page in any case.
+  if (!("speechSynthesis" in globalThis)) return;
+  speechSynthesis.cancel();
+  const words = new SpeechSynthesisUtterance(text);
+  words.lang = "en-IN";
+  speechSynthesis.speak(words);
+}
+
 /** What a fan was doing when the sign in sheet opened, to be carried on after it. */
 interface Waiting {
   pick?: PickRequest;
   question?: string;
+  /** The question was spoken, so its answer is spoken too. */
+  aloud?: boolean;
 }
 
 export function App() {
@@ -86,9 +98,12 @@ export function App() {
     return sent;
   }
 
-  async function askMatch(question: string): Promise<void> {
+  async function askMatch(question: string, aloud = false): Promise<void> {
+    const before = ask.get().answers[0]?.id;
     if (session.get() !== null) await ask.send(question, state.match?.round ?? 0);
-    if (session.get() === null) setSheet({ question });
+    if (session.get() === null) setSheet({ question, aloud });
+    const [newest] = ask.get().answers;
+    if (aloud && newest !== undefined && newest.id !== before) say(newest.answer);
   }
 
   const actions: FanActions = {
@@ -103,6 +118,7 @@ export function App() {
     send,
     writeQuestion: ask.write,
     ask: (question) => void askMatch(question),
+    say: (question) => void askMatch(question, true),
   };
   return (
     <>
@@ -118,7 +134,7 @@ export function App() {
             setSheet(null);
             // Sent even if the over looks closed: the database decides, and its answer says why.
             if (sheet.pick !== undefined) void place(sheet.pick);
-            if (sheet.question !== undefined) void askMatch(sheet.question);
+            if (sheet.question !== undefined) void askMatch(sheet.question, sheet.aloud);
           }}
         >
           {sheet.pick !== undefined && <WaitingPick pick={sheet.pick} match={state.match} />}

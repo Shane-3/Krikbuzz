@@ -320,6 +320,10 @@ These exclude real networks and TLS, so treat them as a best case.
 
 PostgreSQL is not on this list: it handles one small write every 2.5 s however many fans watch.
 
+### Asking by voice (B2)
+
+The browser turns speech into text (`SpeechRecognition`, in Indian English), and the text goes the way of a typed question, so voice adds no server code and no new way to get a wrong number. In Chrome, Google's servers hear the audio; ours never do. Without support, as in Firefox, there is no button.
+
 ### Without a network (B1)
 
 - The service worker (`web/sw/sw.ts`) keeps the page and the files it names. It asks the network first and shows the kept page only after an error or 4 s, so a release reaches everyone on the next visit. It never answers for the API: an old score must not look like a new one.

@@ -13,12 +13,14 @@ interface TextBoxProps {
   problem: string | null;
   /** Shown while there is nothing else to say. */
   children: ReactNode;
+  /** Another way to fill the box, such as the microphone. */
+  extra?: ReactNode;
   onText: (text: string) => void;
   onSend: () => void;
 }
 
 /** One line of text and its button, for the chat and for Ask. */
-export function TextBox({ label, button, text, max, busy, problem, children, onText, onSend }: TextBoxProps) {
+export function TextBox({ label, button, text, max, busy, problem, children, extra, onText, onSend }: TextBoxProps) {
   const id = useId();
   const left = max - Array.from(text.trim()).length;
   const off = busy || left < 0 || text.trim() === "";
@@ -46,6 +48,7 @@ export function TextBox({ label, button, text, max, busy, problem, children, onT
             if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
           }}
         />
+        {extra}
         <button type="submit" aria-disabled={off} className="h-12 shrink-0 rounded-control bg-ink px-5 text-ground aria-disabled:cursor-default aria-disabled:bg-muted">
           {button}
         </button>

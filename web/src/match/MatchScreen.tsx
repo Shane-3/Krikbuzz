@@ -32,6 +32,7 @@ export interface FanActions {
   send: (text: string) => Promise<boolean>;
   writeQuestion: (text: string) => void;
   ask: (question: string) => void;
+  say: (question: string) => void;
 }
 
 interface MatchScreenProps {
@@ -97,7 +98,7 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, summari
                 { name: "Scorecard", panel: <ScorecardPanel match={match} last={last} summaries={summaries} onReload={actions.reloadLast} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),
-                { name: "Ask", panel: <AskPanel ask={ask} match={match} onText={actions.writeQuestion} onAsk={actions.ask} /> },
+                { name: "Ask", panel: <AskPanel ask={ask} match={match} onText={actions.writeQuestion} onAsk={actions.ask} onSay={actions.say} /> },
               ]}
             />
           </div>

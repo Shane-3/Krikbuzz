@@ -17,7 +17,7 @@ const matchOf = (balls: BallMessage[]) => fromSnapshot(snapshotOf(balls));
 const played = (...what: What[]) => matchOf(what.map(bowler()));
 
 const nothing = () => undefined;
-const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, reloadLast: nothing, send: () => Promise.resolve(true), writeQuestion: nothing, ask: nothing };
+const actions: FanActions = { signIn: nothing, signOut: nothing, pick: nothing, reload: nothing, reloadChat: nothing, reloadLast: nothing, send: () => Promise.resolve(true), writeQuestion: nothing, ask: nothing, say: nothing };
 const meera = { id: "u1", name: "Meera" };
 
 interface Shown {

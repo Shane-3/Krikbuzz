@@ -17,8 +17,9 @@ export interface Alerts extends Store<AlertsState> {
 
 /** The first time, a browser may need many seconds to reach its push service. */
 const LIMIT_MS = 45_000;
-/** By then a device has shown a notification or dropped it. */
-const SHOWN_AFTER_MS = 1_500;
+/** By then a device has shown a notification or dropped it. It takes about 0.2 s on a fast computer. */
+const SHOWN_WITHIN_MS = 3_000;
+const LOOK_EVERY_MS = 100;
 
 /** The parts of the browser that alerts need. Both give the address of this phone. */
 export interface PushBrowser {
@@ -30,7 +31,7 @@ export interface PushBrowser {
 }
 
 const NOTE = "You should see a first notification now. If not, allow your browser in the notification settings of this device.";
-const HIDDEN = "This device hides the notifications of your browser. Allow them in the settings of the device.";
+const HIDDEN = "This device seems to hide the notifications of your browser. Allow them in the settings of the device.";
 
 /** A notification for each wicket, for as long as the server says (B3). */
 export function createAlerts(matchId: string, call: CallApi, browser: PushBrowser, storage: KeptStorage): Alerts {
@@ -104,6 +105,15 @@ export function createAlerts(matchId: string, call: CallApi, browser: PushBrowse
   };
 }
 
+/** Whether it is there at any moment of the first seconds. One look at the end would miss one that the fan has already closed. */
+export async function appears(isThere: () => Promise<boolean>): Promise<boolean> {
+  for (let waited = 0; waited <= SHOWN_WITHIN_MS; waited += LOOK_EVERY_MS) {
+    if (await isThere()) return true;
+    await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
+  }
+  return false;
+}
+
 /** Null where a page cannot get push messages, such as Safari on an iPhone before the page is on its home screen. */
 export function pushBrowser(): PushBrowser | null {
   if (!("serviceWorker" in navigator) || !("PushManager" in globalThis) || !("Notification" in globalThis)) return null;
@@ -130,8 +140,7 @@ export function pushBrowser(): PushBrowser | null {
       const registration = await worker();
       // The tag of a wicket, so that the first one takes its place.
       await registration.showNotification("Wicket notifications are on", { body: "For the next 2 hours.", tag: "wicket", icon: "/icon-192.png" });
-      await new Promise((resolve) => setTimeout(resolve, SHOWN_AFTER_MS));
-      return (await registration.getNotifications({ tag: "wicket" })).length > 0;
+      return appears(async () => (await registration.getNotifications({ tag: "wicket" })).length > 0);
     },
   };
 }

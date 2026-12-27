@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAlerts, type PushBrowser } from "./alerts.js";
+import { appears, createAlerts, type PushBrowser } from "./alerts.js";
 
 let kept: Map<string, string>;
 const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
@@ -53,7 +53,18 @@ describe("alerts for wickets (B3)", () => {
     const alerts = createAlerts("demo", server(), phone, storage);
     await alerts.set(true);
     expect(phone.tryOut).toHaveBeenCalledTimes(1);
-    expect(alerts.get()).toEqual({ on: true, busy: false, problem: "This device hides the notifications of your browser. Allow them in the settings of the device.", note: null });
+    expect(alerts.get()).toEqual({ on: true, busy: false, problem: "This device seems to hide the notifications of your browser. Allow them in the settings of the device.", note: null });
+  });
+
+  it.each([
+    ["at once, and is closed by the fan", (ms: number) => ms < 300, true],
+    ["late, on a slow device", (ms: number) => ms > 2_500, true],
+    ["never, because the device hides it", () => false, false],
+  ])("know whether a notification appears: %s", async (_when, isThere, expected) => {
+    const start = Date.now();
+    const answer = appears(() => Promise.resolve(isThere(Date.now() - start)));
+    await vi.advanceTimersByTimeAsync(3_500);
+    expect(await answer).toBe(expected);
   });
 
   it("stay on if the first notification cannot be tried", async () => {

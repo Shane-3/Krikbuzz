@@ -104,7 +104,7 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, summari
               tabs={[
                 { name: "Balls", panel: match !== null && (
                     <>
-                      {alerts !== null && <WicketSwitch alerts={alerts} round={match.round} />}
+                      {alerts !== null && <WicketSwitch alerts={alerts} />}
                       <BallFeed key={match.round} round={match.round} balls={match.balls} lines={lines} summaries={summaries} />
                       <Switch label="Screen reader says every ball" on={every} onChange={setEvery} />
                     </>

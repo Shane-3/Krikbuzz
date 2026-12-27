@@ -43,7 +43,8 @@ const pusher = () => createPusher({ pool: db.pool, secret: TEST_JWT_SECRET, onEr
 const post = (body: unknown, id = "demo") => fetch(`${app.url}/api/matches/${id}/push`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const FCM = "https://fcm.googleapis.com/fcm/send/abc";
 const rows = async () => (await db.pool.query<{ endpoint: string; round: number }>("SELECT endpoint, round FROM push_subscriptions ORDER BY endpoint")).rows;
-const subscribe = (path: string, round = 1) => db.pool.query("INSERT INTO push_subscriptions (endpoint, match_id, round) VALUES ($1, 'demo', $2)", [address + path, round]);
+const subscribe = (path: string, round = 1, ago = "0 minutes") =>
+  db.pool.query("INSERT INTO push_subscriptions (endpoint, match_id, round, created_at) VALUES ($1, 'demo', $2, now() - $3::interval)", [address + path, round, ago]);
 /** With this seed the first ten balls hold a wicket. */
 const withWicket = async () => {
   const balls = await bowlBalls(db.pool, 60, 632);
@@ -53,11 +54,11 @@ const withWicket = async () => {
 };
 
 describe("asking for wickets (B3)", () => {
-  it("is for the match in play, can be repeated, and can be taken back", async () => {
-    expect(await (await post({ endpoint: FCM, on: true })).json()).toEqual({ round: 1 });
+  it("is for two hours, can be repeated, and can be taken back", async () => {
+    expect(await (await post({ endpoint: FCM, on: true })).json()).toEqual({ round: 1, seconds: 7_200 });
     expect((await post({ endpoint: FCM, on: true })).status).toBe(200);
     expect(await rows()).toEqual([{ endpoint: FCM, round: 1 }]);
-    expect(await (await post({ endpoint: FCM, on: false })).json()).toEqual({ round: null });
+    expect(await (await post({ endpoint: FCM, on: false })).json()).toEqual({ round: null, seconds: 0 });
     expect(await rows()).toEqual([]);
   });
 
@@ -87,7 +88,7 @@ describe("asking for wickets (B3)", () => {
 });
 
 describe("when a wicket falls (B3)", () => {
-  it("knocks once at every phone that asked for this match, signed, and with nothing in it", async () => {
+  it("knocks once at every phone that asked, signed, and with nothing in it", async () => {
     await subscribe("/a");
     await subscribe("/b");
     const { balls, wicket } = await withWicket();
@@ -108,9 +109,23 @@ describe("when a wicket falls (B3)", () => {
     expect(errors).toEqual([]);
   });
 
-  it("forgets a phone that is gone, and one that asked for an earlier match", async () => {
+  it("goes on in the next match, because a match lasts only ten minutes, and ends after two hours", async () => {
+    await subscribe("/earlier-match", 0, "119 minutes");
+    await subscribe("/too-long-ago", 1, "121 minutes");
+    const { wicket } = await withWicket();
+    await pusher().onBall(wicket);
+    expect(knocks.map(({ path }) => path)).toEqual(["/earlier-match"]);
+    expect((await rows()).map(({ endpoint }) => endpoint)).toEqual([`${address}/earlier-match`]);
+  });
+
+  it("starts the two hours again for a phone that asks again", async () => {
+    await db.pool.query("INSERT INTO push_subscriptions (endpoint, match_id, round, created_at) VALUES ($1, 'demo', 1, now() - interval '3 hours')", [FCM]);
+    await post({ endpoint: FCM, on: true });
+    expect((await db.pool.query("SELECT 1 FROM push_subscriptions WHERE created_at > now() - interval '1 minute'")).rowCount).toBe(1);
+  });
+
+  it("forgets a phone that is gone", async () => {
     await subscribe("/gone");
-    await subscribe("/earlier", 0);
     const { wicket } = await withWicket();
     status = 410;
     await pusher().onBall(wicket);

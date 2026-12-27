@@ -3,10 +3,12 @@ import type { KeptStorage } from "../live/saved.js";
 import { createStore, type Store } from "../store.js";
 
 export interface AlertsState {
-  /** The match they are on for, or null. The server forgets them when it ends. */
-  round: number | null;
+  on: boolean;
   busy: boolean;
+  /** What went wrong, in words for the fan. */
   problem: string | null;
+  /** What to expect, once they are on. */
+  note: string | null;
 }
 
 export interface Alerts extends Store<AlertsState> {
@@ -15,40 +17,66 @@ export interface Alerts extends Store<AlertsState> {
 
 /** The first time, a browser may need many seconds to reach its push service. */
 const LIMIT_MS = 45_000;
+/** By then a device has shown a notification or dropped it. */
+const SHOWN_AFTER_MS = 1_500;
 
 /** The parts of the browser that alerts need. Both give the address of this phone. */
 export interface PushBrowser {
   ask: () => Promise<NotificationPermission>;
   subscribe: (key: string) => Promise<string>;
   unsubscribe: () => Promise<string | null>;
+  /** Shows a first notification. False if the device hid it, although the browser may show them. */
+  tryOut: () => Promise<boolean>;
 }
 
-/** A notification for each wicket of one match (B3). */
+const NOTE = "You should see a first notification now. If not, allow your browser in the notification settings of this device.";
+const HIDDEN = "This device hides the notifications of your browser. Allow them in the settings of the device.";
+
+/** A notification for each wicket, for as long as the server says (B3). */
 export function createAlerts(matchId: string, call: CallApi, browser: PushBrowser, storage: KeptStorage): Alerts {
   const key = `krikbuzz.alerts.${matchId}`;
-  const store = createStore<AlertsState>({ round: read(), busy: false, problem: null });
+  const store = createStore<AlertsState>({ on: false, busy: false, problem: null, note: null });
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  goOnUntil(read());
 
-  function read(): number | null {
+  /** When they end, by the clock of this phone. */
+  function read(): number {
     try {
-      return Number(storage.getItem(key)) || null;
+      return Number(storage.getItem(key));
     } catch {
-      return null;
+      return 0;
     }
   }
-  function keep(round: number | null): void {
+
+  function keep(until: number): void {
     try {
-      storage.setItem(key, String(round ?? ""));
+      storage.setItem(key, String(until));
     } catch {
-      // Storage is blocked. The switch is then off after a reload, and the alerts end with the match.
+      // Storage is blocked. The switch is then off after a reload, and the server ends the alerts in time.
     }
+  }
+
+  function goOnUntil(until: number): void {
+    clearTimeout(ending);
+    const left = until - Date.now();
+    store.set({ ...store.get(), on: left > 0 });
+    if (left <= 0) return;
+    ending = setTimeout(() => {
+      store.set({ ...store.get(), on: false, note: null });
+    }, left);
   }
 
   async function turn(on: boolean): Promise<Partial<AlertsState>> {
     if (on && (await browser.ask()) !== "granted") return { problem: "Notifications are off for this page. Allow them in your browser." };
     const endpoint = await inTime(on ? call("/push/key").then((answer) => browser.subscribe((answer as { key: string }).key)) : browser.unsubscribe());
-    if (endpoint === null) return { round: null };
-    const { round } = (await call(`/matches/${matchId}/push`, { body: { endpoint, on } })) as { round: number | null };
-    return { round };
+    const { seconds } = endpoint === null ? { seconds: 0 } : ((await call(`/matches/${matchId}/push`, { body: { endpoint, on } })) as { seconds: number });
+    const until = Date.now() + seconds * 1_000;
+    keep(until);
+    goOnUntil(until);
+    if (!on) return {};
+    // If this cannot be tried, the wickets may still come.
+    const shown = await browser.tryOut().catch(() => true);
+    return shown ? { note: NOTE } : { problem: HIDDEN };
   }
 
   /** A fan may take a minute to answer the browser's own question, so the time starts after it. */
@@ -69,11 +97,9 @@ export function createAlerts(matchId: string, call: CallApi, browser: PushBrowse
     subscribe: store.subscribe,
     async set(on) {
       if (store.get().busy) return;
-      store.set({ ...store.get(), busy: true, problem: null });
+      store.set({ ...store.get(), busy: true, problem: null, note: null });
       const result = await turn(on).catch((error: unknown) => ({ problem: error instanceof ApiError ? error.message : "This did not work. Try again." }));
-      const next = { ...store.get(), busy: false, ...result };
-      keep(next.round);
-      store.set(next);
+      store.set({ ...store.get(), busy: false, ...result });
     },
   };
 }
@@ -81,11 +107,12 @@ export function createAlerts(matchId: string, call: CallApi, browser: PushBrowse
 /** Null where a page cannot get push messages, such as Safari on an iPhone before the page is on its home screen. */
 export function pushBrowser(): PushBrowser | null {
   if (!("serviceWorker" in navigator) || !("PushManager" in globalThis) || !("Notification" in globalThis)) return null;
-  const manager = async () => {
+  const worker = async () => {
     const registration = await navigator.serviceWorker.getRegistration();
     if (registration === undefined) throw new Error("there is no service worker");
-    return registration.pushManager;
+    return registration;
   };
+  const manager = async () => (await worker()).pushManager;
   const unsubscribe = async () => {
     const old = await (await manager()).getSubscription();
     await old?.unsubscribe();
@@ -99,5 +126,12 @@ export function pushBrowser(): PushBrowser | null {
       return (await (await manager()).subscribe({ userVisibleOnly: true, applicationServerKey: key })).endpoint;
     },
     unsubscribe,
+    async tryOut() {
+      const registration = await worker();
+      // The tag of a wicket, so that the first one takes its place.
+      await registration.showNotification("Wicket notifications are on", { body: "For the next 2 hours.", tag: "wicket", icon: "/icon-192.png" });
+      await new Promise((resolve) => setTimeout(resolve, SHOWN_AFTER_MS));
+      return (await registration.getNotifications({ tag: "wicket" })).length > 0;
+    },
   };
 }

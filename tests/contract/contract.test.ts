@@ -118,7 +118,7 @@ describe("the match", () => {
     good(await get(`${DEMO}/wicket`), 200, shapes.Wicket);
     fails(await get(`${NOWHERE}/wicket`), 404, "not_found");
     const endpoint = "https://fcm.googleapis.com/fcm/send/contract-test";
-    expect(good(await post(`${DEMO}/push`, { endpoint, on: true }), 200, shapes.Pushed).round).not.toBeNull();
+    expect(good(await post(`${DEMO}/push`, { endpoint, on: true }), 200, shapes.Pushed).seconds).toBeGreaterThan(0);
     expect(good(await post(`${DEMO}/push`, { endpoint, on: false }), 200, shapes.Pushed).round).toBeNull();
     fails(await post(`${DEMO}/push`, { endpoint: "https://example.com/x", on: true }), 400, "invalid");
     fails(await post(`${NOWHERE}/push`, { endpoint, on: true }), 404, "not_found");

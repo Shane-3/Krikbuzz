@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
-import { forget, isPushService, lastWicket, remember } from "../push/push.js";
+import { ALERTS_FOR_S, forget, isPushService, lastWicket, remember } from "../push/push.js";
 import type { Limit, Limiter } from "../redis/rateLimit.js";
 import { HttpError, tooMany } from "./errors.js";
 import { MatchId } from "./params.js";
@@ -25,13 +25,13 @@ export function pushRouter({ pool, limiter }: { pool: pg.Pool; limiter: Limiter 
     const { endpoint, on } = body.data;
     if (!on) {
       await forget(pool, endpoint);
-      res.json({ round: null });
+      res.json({ round: null, seconds: 0 });
       return;
     }
     const matchId = MatchId.safeParse(req.params.id);
     const round = matchId.success ? await remember(pool, matchId.data, endpoint) : null;
     if (round === null) throw new HttpError(404, "not_found", "There is no match with this id.");
-    res.json({ round });
+    res.json({ round, seconds: ALERTS_FOR_S });
   });
 
   router.get("/:id/wicket", async (req, res) => {

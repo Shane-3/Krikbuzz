@@ -7,6 +7,8 @@ import { ballsSince } from "../match/feed.js";
 /** A wicket is old news after a minute, so a phone that is off then never hears of it. */
 const TTL_S = 60;
 const TIMEOUT_MS = 5_000;
+/** How long a phone hears of wickets: a few matches, because one lasts only ten minutes. */
+export const ALERTS_FOR_S = 7_200;
 const AT_ONCE = 20;
 /** The most phones for one match. Beyond it, the oldest keep theirs. */
 const MAX_PHONES = 5_000;
@@ -64,10 +66,10 @@ export function createPusher({ pool, secret, onError }: PusherOptions): Pusher {
 
   return {
     key,
-    async onBall({ wicket, matchId, round }) {
+    async onBall({ wicket, matchId }) {
       if (wicket === null) return;
-      await pool.query("DELETE FROM push_subscriptions WHERE match_id = $1 AND round < $2", [matchId, round]);
-      const { rows } = await pool.query<{ endpoint: string }>("SELECT endpoint FROM push_subscriptions WHERE match_id = $1 AND round = $2 ORDER BY created_at LIMIT $3", [matchId, round, MAX_PHONES]);
+      await pool.query("DELETE FROM push_subscriptions WHERE created_at < now() - make_interval(secs => $1)", [ALERTS_FOR_S]);
+      const { rows } = await pool.query<{ endpoint: string }>("SELECT endpoint FROM push_subscriptions WHERE match_id = $1 ORDER BY created_at LIMIT $2", [matchId, MAX_PHONES]);
       const waiting = rows.map(({ endpoint }) => endpoint);
       const worker = async () => {
         for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) await knock(next);
@@ -86,7 +88,7 @@ function keysFrom(secret: string) {
   return { key: point.toString("base64url"), privateJwk: { kty: "EC", crv: "P-256", x: part(1, 33), y: part(33, 65), d: pair.getPrivateKey().toString("base64url") } };
 }
 
-/** For the match in play only, so that nobody is woken for weeks by a match that never stops. Gives its round, or null if there is no such match. */
+/** From now on for two hours and not for ever, so that nobody is woken for weeks by a match that never stops. Gives the round in play, or null if there is no such match. */
 export async function remember(pool: pg.Pool, matchId: string, endpoint: string): Promise<number | null> {
   const { rows } = await pool.query<{ round: number }>(
     `INSERT INTO push_subscriptions (endpoint, match_id, round) SELECT $1, id, round FROM matches WHERE id = $2

@@ -187,7 +187,7 @@ erDiagram
 | `chat_messages` | `id` | 1 to 280 characters |
 | `innings_summaries` | `(match_id, round, innings)` | exactly 3 highlights |
 | `ai_usage` | `(day, purpose)` | daily call counts |
-| `push_subscriptions` | `(endpoint)` | phones that asked for the wickets of the match in play; no account or name |
+| `push_subscriptions` | `(endpoint)` | phones that asked for wickets in the last two hours; no account or name |
 
 The full schema is in Appendix A.
 
@@ -329,7 +329,8 @@ The browser turns speech into text (`SpeechRecognition`, in Indian English), and
 ### Notifications for wickets (B3)
 
 - Web Push without a library (`push/push.ts`). A message is empty, so it needs no encryption: it wakes the service worker, which asks the server for the last wicket. The request is signed (VAPID) with a key pair made from `JWT_SECRET`, so both instances have the same one and there is no second secret. A new `JWT_SECRET` ends all subscriptions.
-- They are for the match in play only. A match has a wicket every 40 s or so and never stops, so a subscription without an end would wake a phone for weeks. Rows of earlier rounds are deleted at the next wicket, and those of phones that are gone at once.
+- They last two hours. A match has a wicket every 40 s or so and one follows the other, so a subscription without an end would wake a phone for weeks. At first they ended with the match, but a match lasts ten minutes, and a fan who looked away heard nothing. Older rows are deleted at the next wicket, by `created_at`, and those of phones that are gone at once. `round` says only in which match a phone asked.
+- When they are turned on, the page shows a first notification and then asks the browser whether it is there. Windows can hide those of a whole browser, while the browser still says that they are allowed; the page then tells the fan. Other devices may not say so, so the page also tells a fan who sees nothing where to look.
 - The server calls an address that a browser gave it, so it accepts only those of the four known push services, over HTTPS, and follows no redirect. Otherwise anyone could make it call a machine inside the network.
 - `onBall` starts it after the ball is stored and sent, beside commentary, and nothing waits for it.
 
@@ -496,7 +497,7 @@ CREATE TABLE ai_usage (
   PRIMARY KEY (day, purpose)
 );
 
--- Phones that asked to hear of each wicket (B3). For one match only: rows of an earlier round are deleted.
+-- Phones that asked to hear of each wicket (B3), for two hours from created_at.
 -- An endpoint is a secret of its fan, because whoever has it can send to the phone. No name or account is kept with it.
 CREATE TABLE push_subscriptions (
   endpoint   text PRIMARY KEY CHECK (char_length(endpoint) <= 1000),

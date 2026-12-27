@@ -2,7 +2,7 @@ import { OFFERED } from "@krikbuzz/shared";
 import { describe, expect, it } from "vitest";
 import { closestPlayer, matchRule, readDetails } from "./question.js";
 
-const none = { players: [], side: null, innings: null, over: null };
+const none = { players: [], side: null, role: null, innings: null, over: null };
 
 describe("what code reads from a question", () => {
   it.each([
@@ -12,6 +12,20 @@ describe("what code reads from a question", () => {
     ["best batter for Falcons", { side: "Falcons" }],
     ["who took the most wickets against the mariners?", { side: "Falcons" }],
     ["Mariners v Falcons", {}],
+    ["who has the most runs in current batting team?", { role: "batting" }],
+    ["how many sixes has the team that is batting now hit", { role: "batting" }],
+    ["the current team", { role: "batting" }],
+    ["wides by the bowling side", { role: "bowling" }],
+    ["who took the most wickets against the batting team", { role: "bowling" }],
+    ["top scorer of the fielding team", { role: "bowling" }],
+    ["and the other team?", { role: "bowling" }],
+    ["fours by the chasing side", { role: "second" }],
+    ["the team batting second", { role: "second" }],
+    ["top scorer of the team that batted first", { role: "first" }],
+    ["the defending side", { role: "first" }],
+    // It asks for the team, so it does not name one.
+    ["which team is batting", {}],
+    ["which team batted first", {}],
     ["score in the first innings", { innings: 1 }],
     ["top scorer of the 2nd innings", { innings: 2 }],
     ["who has most runs in this innings", { innings: "this" }],
@@ -63,6 +77,9 @@ describe("the rules for common questions", () => {
     ["what happened in over 5", "over"],
     ["What is the required run rate?", "needed"],
     ["Who won the last match?", "result"],
+    ["who has the most runs in current batting team?", "top_scorer"],
+    ["score of the chasing side", "score"],
+    ["Which team batted first?", "teams"],
   ])("%s", (text, intent) => {
     expect(matchRule(text)).toBe(intent);
   });

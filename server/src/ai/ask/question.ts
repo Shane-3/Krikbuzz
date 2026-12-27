@@ -30,12 +30,17 @@ export const INTENT_MEANINGS = {
 export type Intent = keyof typeof INTENT_MEANINGS;
 export const INTENTS = Object.keys(INTENT_MEANINGS) as Intent[];
 
+/** A side named by what it does: the one that bats or bowls now, or that bats first or second in this match. */
+export type Role = "batting" | "bowling" | "first" | "second";
+
 /** What code reads from the text. No name, number or side in an answer depends on the model alone. */
 export interface Details {
   /** Full names. */
   players: string[];
   /** The side that a question is about: the one that bats or bowls, never the one it is against. */
   side: string | null;
+  /** The same, for "the batting team" and the like. Which side that is depends on the match. */
+  role: Role | null;
   innings: 1 | 2 | "this" | null;
   /** From 1, as a fan counts them. */
   over: number | null;
@@ -60,6 +65,7 @@ export function readDetails(text: string): Details {
   return {
     players: PLAYERS.filter((name) => playerIn(name).test(plain)),
     side: sideOf(plain),
+    role: roleOf(plain),
     // Two of them cannot be answered as one.
     innings: innings.size === 1 ? ([...innings][0] ?? null) : null,
     over: overs.size === 1 ? ([...overs][0] ?? null) : null,
@@ -119,6 +125,25 @@ function sideOf(plain: string): string | null {
   return against ? (SIDES.find((name) => name !== only) ?? null) : only;
 }
 
+const DOING = "(?:team|side) (?:(?:that|which|who) )?(?:is |are )?";
+const ROLES: Record<Role, string> = {
+  first: `defending (?:team|side)|${DOING}(?:defending|(?:batting|batted|bats) first|(?:bowling|bowled|bowls) second)`,
+  second: `chasing (?:team|side)|${DOING}(?:chasing|(?:batting|batted|bats) second|(?:bowling|bowled|bowls) first)`,
+  batting: `(?:current )?(?:batting|current) (?:team|side)|${DOING}batting(?! first| second)(?: right)?(?: now)?`,
+  // "The other team" is the one that a fan is not watching bat.
+  bowling: `(?:current )?(?:bowling|fielding|other|opposite) (?:team|side)|${DOING}(?:bowling|fielding)(?! first| second)(?: right)?(?: now)?`,
+};
+const OPPOSITE: Record<Role, Role> = { batting: "bowling", bowling: "batting", first: "second", second: "first" };
+// "Which team is batting" asks for a side and does not name one.
+const roleIn = (role: Role) => new RegExp(`(?<!\\b(?:which|what) )\\b(against |versus |vs |v )?(?:the )?(?:${ROLES[role]})\\b`, "g");
+
+function roleOf(plain: string): Role | null {
+  const named = (Object.keys(ROLES) as Role[]).filter((role) => roleIn(role).test(plain));
+  const [only] = named;
+  if (only === undefined || named.length > 1) return null;
+  return [...plain.matchAll(roleIn(only))].some(([, word]) => word !== undefined) ? OPPOSITE[only] : only;
+}
+
 function inningsOf(word: string): 1 | 2 | "this" {
   if (word === "this" || word === "current") return "this";
   return ["first", "1st", "1", "one"].includes(word) ? 1 : 2;
@@ -163,6 +188,7 @@ function bare(text: string): string {
   let plain = simplify(text).replace(/\b(?:in|of) (?:this|the) (?:match|game)\b/g, " ").replace(INNINGS, " ").replace(OVER, " NUMBERED ");
   for (const name of PLAYERS) plain = plain.replace(playerIn(name), "PLAYER");
   for (const name of SIDES) plain = plain.replace(sideIn(name), " ");
+  for (const role of Object.keys(ROLES) as Role[]) plain = plain.replace(roleIn(role), " ");
   return plain.split(" ").filter((word) => word !== "" && !FILLERS.has(word)).join(" ");
 }
 

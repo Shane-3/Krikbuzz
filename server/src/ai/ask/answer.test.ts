@@ -18,7 +18,7 @@ const inChase = matchSoFar(1, [allOut, chase], null);
 const atBreak = matchSoFar(1, [allOut, []], null);
 const notStarted = matchSoFar(2, [[], []], "Match tied");
 
-const ask = (match: MatchSoFar, intent: Intent, details: Partial<Question> = {}): Answer => answerTo({ intent, players: [], side: null, innings: null, over: null, ...details }, match);
+const ask = (match: MatchSoFar, intent: Intent, details: Partial<Question> = {}): Answer => answerTo({ intent, players: [], side: null, role: null, innings: null, over: null, ...details }, match);
 const says = (...args: Parameters<typeof ask>) => ask(...args).answer;
 
 describe("the answer to each kind of question (M6.4)", () => {
@@ -49,6 +49,17 @@ describe("the answer to each kind of question (M6.4)", () => {
     expect(says(inChase, "top_scorer", { innings: "this" })).toBe("G. Chitnis of Falcons has the most runs, 2 from 2 balls.");
     expect(says(matchSoFar(1, [bowlInnings(MARINERS, FALCONS, [1, 1]), []], null), "top_scorer")).toBe("R. Vettath and A. Pereira have the most runs, 1 each.");
     expect(says(matchSoFar(1, [bowlInnings(MARINERS, FALCONS, [0]), []], null), "top_scorer")).toBe("Nobody has scored a run yet.");
+  });
+
+  it("knows a team by what it does, and not only by its name", () => {
+    expect(ask(inChase, "top_scorer", { role: "batting" })).toEqual({ answer: "G. Chitnis of Falcons has the most runs, 2 from 2 balls.", from: "the second innings, up to 0.3 overs" });
+    expect(says(inChase, "top_scorer", { role: "bowling" })).toBe("R. Vettath of Mariners has the most runs, 7 from 4 balls.");
+    expect(says(inChase, "score", { role: "first" })).toBe("Mariners made 14, all out, in 2.5 overs.");
+    expect(says(inChase, "boundaries", { role: "second" })).toBe("Falcons have hit 0 fours and 0 sixes.");
+    expect(says(inChase, "top_bowler", { role: "bowling" })).toBe("No bowler has a wicket yet.");
+    expect(says(atBreak, "top_scorer", { role: "batting" })).toBe("Falcons have not batted yet.");
+    // A name says more than a role.
+    expect(says(inChase, "score", { role: "batting", side: "Mariners" })).toBe("Mariners made 14, all out, in 2.5 overs.");
   });
 
   it("player", () => {
@@ -120,6 +131,8 @@ describe("the answer to each kind of question (M6.4)", () => {
   it("last_wicket and wickets", () => {
     expect(says(inFirst, "last_wicket")).toBe("Vettath caught by Ardhapure off Lele, at 14 for 2 after 1.2 overs.");
     expect(says(inChase, "last_wicket")).toBe("Lotlikar bowled by Mahajani, at 14 for 10 after 2.5 overs.");
+    expect(says(inChase, "last_wicket", { role: "batting" })).toBe("Falcons have not lost a wicket yet.");
+    expect(says(inChase, "last_wicket", { innings: 1 })).toBe("Lotlikar bowled by Mahajani, at 14 for 10 after 2.5 overs.");
     expect(says(inFirst, "wickets")).toBe("Mariners have lost 2 wickets: A. Pereira at 6 for 1 and R. Vettath at 14 for 2.");
     expect(says(inChase, "wickets")).toBe("Falcons have not lost a wicket yet.");
   });

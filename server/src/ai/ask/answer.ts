@@ -12,7 +12,7 @@ import {
 } from "@krikbuzz/shared";
 import type { MatchSoFar, PlayedInnings } from "./match.js";
 import { batting, bowlingStory, count, extrasOf, finished, hasBalls, hasEnded, hits, inningsName, list, need, overs, partOf, playerStory, scoreOf, wicketsOf } from "./phrases.js";
-import type { Intent, Question } from "./question.js";
+import type { Intent, Question, Role } from "./question.js";
 
 /**
  * Every sentence says whose number it is and for what part of the match. If the model chose the wrong
@@ -28,12 +28,19 @@ interface Asked {
 /** An answer worked out from a part of the match. A plain text means: from the innings in play. */
 type Reply = string | { text: string; from: readonly PlayedInnings[] | string };
 
-export function answerTo(question: Question, match: MatchSoFar): Answer {
+export function answerTo(asked: Question, match: MatchSoFar): Answer {
   const now = match.innings.at(-1);
+  const question = { ...asked, side: asked.side ?? sideWith(asked.role, match, now) };
   if (question.intent !== "result" && question.intent !== "teams" && now === undefined) return { answer: "No ball of this match has been bowled yet.", from: "this match" };
   const reply = now === undefined ? withoutBalls(question.intent, match) : ANSWERS[question.intent]({ question, match, now });
   const { text, from } = typeof reply === "string" ? { text: reply, from: now === undefined ? "this match" : [now] } : reply;
   return { answer: text, from: typeof from === "string" ? from : partOf(from) };
+}
+
+function sideWith(role: Role | null, { sides }: MatchSoFar, now: PlayedInnings | undefined): string | null {
+  if (role === null) return null;
+  if (role === "first" || role === "second") return sides[role === "first" ? 0 : 1];
+  return now?.[role] ?? null;
 }
 
 const ANSWERS: Record<Intent, (asked: Asked) => Reply> = {
@@ -145,9 +152,13 @@ const ANSWERS: Record<Intent, (asked: Asked) => Reply> = {
   extras: (asked) => inBatting(asked, asked.match.innings, (innings) => innings.map(extrasOf).join(" ")),
   last_wicket: (asked) => {
     const last = asked.match.innings.findLast(({ story }) => story.falls.length > 0);
-    const fall = last?.story.falls.at(-1);
-    if (last === undefined || fall === undefined) return "No wicket has fallen yet.";
-    return { text: `${describeWicket(fall.wicket, fall.bowler)}, at ${String(fall.runs)} for ${String(fall.wickets)} after ${overs(fall.legalBalls)}.`, from: [last] };
+    if (last === undefined) return "No wicket has fallen yet.";
+    return inBatting(asked, [last], (innings) => {
+      const one = innings.at(-1) ?? last;
+      const fall = one.story.falls.at(-1);
+      if (fall === undefined) return `${one.batting} have not lost a wicket yet.`;
+      return `${describeWicket(fall.wicket, fall.bowler)}, at ${String(fall.runs)} for ${String(fall.wickets)} after ${overs(fall.legalBalls)}.`;
+    });
   },
   wickets: (asked) =>
     inBatting(asked, [asked.now], (innings) =>

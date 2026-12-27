@@ -35,6 +35,8 @@ ask top_scorer en which batsman has scored the highest
 ask top_scorer en who's got the most runs on the board for the falcons
 ask top_scorer en highest individual score today
 ask top_scorer en who is batting the best
+ask top_scorer en who has the most runs in current batting team?
+ask top_scorer en best batter of the chasing side so far
 ask top_scorer hi sabse zyada run kisne banaye
 ask top_scorer ta yaar adhigama run adichanga
 ask at_crease en who's out there in the middle
@@ -68,6 +70,7 @@ ask player:Dhuri en has dhuri bowled yet
 # --- Bowling
 ask top_bowler en who's the pick of the bowlers
 ask top_bowler en leading wicket taker for mariners
+ask top_bowler en who is the most dangerous for the fielding side
 ask top_bowler hi sabse zyada wicket kisne liye
 ask top_bowler ta yaar adhiga wicket eduthanga
 ask bowling_now en whose over is it

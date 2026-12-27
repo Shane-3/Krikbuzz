@@ -12,6 +12,19 @@ How to release a new version of Krikbuzz Live, check it, repair it, and set it u
 
 Commands marked **computer** run in Git Bash on your own machine. All others run on the server.
 
+## Where to deploy
+
+**It is deployed already, on AWS, and stays there until 31 January 2027.** There is nothing to deploy again for the submission. For a new version, use the next section.
+
+The app needs one machine that never sleeps, because it bowls a ball every 2.5 seconds and holds a WebSocket open for each fan. Any Linux server with Docker, 2 GB of memory and a public address will do; only the steps in the console differ.
+
+| Place | Use it? |
+|---|---|
+| AWS `t4g.small` | Yes, in use now. The server is free until 31 December 2027; the address and the disk cost about $7 in all until 31 January, by our estimate |
+| Google Cloud trial | The second choice, for a first-time customer: the same steps, with $300 of credit for 90 days |
+| Vercel, Netlify or other serverless functions | No. The match needs a process that does not end |
+| Render free plan | No. It sleeps after 15 minutes without visitors, and its free database is deleted after 30 days |
+
 ## Release a new version
 
 1. **Computer.** Check, commit and push. Wait until the "check" job is green in the Actions tab on GitHub.
@@ -152,6 +165,18 @@ docker compose start app1 app2
    ```
 
 10. **Links.** Put the new address in `.github/workflows/watch.yml`, `README.md` and this guide.
+
+## Rehearse on your own computer
+
+With Docker running and ports 80 and 443 free, the whole setup also runs on a computer, so a risky step can be tried there first. Do this in a new clone, never in your working folder, and set the project name in **every** terminal you use. Without it, the setup has the same name as the development database and would take it over.
+
+```bash
+export COMPOSE_PROJECT_NAME=krikbuzz-rehearsal
+```
+
+Put `SITE_HOST=localhost` in `deploy/.env`, run `sh deploy/release.sh`, and open https://localhost. The browser warns about the certificate, because it is a local one. To remove it all: `cd deploy && docker compose down -v`.
+
+On 27 December 2026 this was done for steps 6 to 9 of a new server, a restore from a good and from a broken dump, going back to an older version and forward again, and a release with a wrong setting. The site answered every request during the releases.
 
 ## Until 31 January 2027
 

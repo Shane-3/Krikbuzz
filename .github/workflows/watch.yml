@@ -1,0 +1,22 @@
+# Looks at the live link from outside, and GitHub sends an email if it is down or the match stands still.
+name: watch
+on:
+  schedule:
+    # Not on the hour, when GitHub is busiest and starts jobs late.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - run: node tests/load/watch-live.ts
+        env:
+          BASE_URL: https://16-4-133-124.sslip.io

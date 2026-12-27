@@ -31,6 +31,22 @@ it("says that it failed only if it has nothing to show", async () => {
   expect(never.get()).toEqual({ card: null, status: "failed" });
 });
 
+it("is kept on the phone, and shown only if none can be loaded (B1)", async () => {
+  const kept = new Map<string, string>();
+  const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
+  await createLastMatch("demo", () => Promise.resolve({ scorecard: card(3), last: card(2) }), storage).load();
+
+  const offline = createLastMatch("demo", () => Promise.reject(new Error("no connection")), storage);
+  expect(offline.get()).toEqual({ card: null, status: "loading" });
+  await offline.load();
+  expect(offline.get()).toEqual({ card: card(2), status: "ready" });
+
+  kept.set("krikbuzz.last.demo", "{");
+  const broken = createLastMatch("demo", () => Promise.reject(new Error("no connection")), storage);
+  await broken.load();
+  expect(broken.get().status).toBe("failed");
+});
+
 it("does not let a slow old answer replace a newer one", async () => {
   const { promise: slow, resolve } = Promise.withResolvers<unknown>();
   const answers = [slow, Promise.resolve({ scorecard: card(4), last: card(3) })];

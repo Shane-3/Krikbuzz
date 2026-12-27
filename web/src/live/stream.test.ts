@@ -1,6 +1,7 @@
 import type { BallMessage, MatchEvent, MatchSnapshot } from "@krikbuzz/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStream, type Connection, type Stream } from "./stream.js";
+import { fromSnapshot, type LiveMatch } from "./match.js";
 import { bowler, snapshotOf } from "./test-balls.js";
 
 /** One connection the stream opened, with the server's side of it in the test's hands. */
@@ -17,6 +18,8 @@ let asked: number;
 let events: MatchEvent[];
 let drawn: number;
 let stream: Stream;
+/** The match kept on the phone, if any. */
+let saved: LiveMatch | null;
 
 const line = () => {
   const last = lines.at(-1);
@@ -49,6 +52,7 @@ function start(...answers: (MatchSnapshot | Error)[]): void {
       return { close: () => (mine.open = false) };
     },
     onEvent: (event) => events.push(event),
+    loadSaved: () => saved,
   });
   stream.subscribe(() => drawn++);
 }
@@ -59,6 +63,7 @@ let opening: BallMessage[];
 beforeEach(() => {
   vi.useFakeTimers();
   [lines, events, asked, drawn] = [[], [], 0, 0];
+  saved = null;
   bowl = bowler();
   opening = [bowl(1), bowl(0), bowl(4)];
 });
@@ -183,6 +188,27 @@ describe("the live stream", () => {
     stream.setOnline(false);
     await vi.advanceTimersByTimeAsync(60_000);
     expect([lines.length, stream.get().status]).toEqual([1, "offline"]);
+  });
+
+  it("shows the match kept on the phone if it is opened offline, and the live one when it is back (B1)", async () => {
+    saved = fromSnapshot(snapshotOf(opening.slice(0, 2)));
+    start(snapshotOf(opening));
+    stream.setOnline(false);
+    expect(stream.get()).toMatchObject({ status: "offline", match: { lastSeq: 2 } });
+    stream.setOnline(true);
+    expect(stream.get()).toMatchObject({ status: "reconnecting", match: { lastSeq: 2 } });
+    await settle();
+    line().send(hello(3));
+    // Loaded again in full, so nothing was caught up ball by ball.
+    expect([line().since, stream.get().status, stream.get().match?.lastSeq, stream.get().caughtUp]).toEqual([3, "live", 3, 0]);
+  });
+
+  it("shows the match kept on the phone while the server does not answer, but never before it was asked (B1)", async () => {
+    saved = fromSnapshot(snapshotOf(opening.slice(0, 2)));
+    start(new Error("down"), snapshotOf(opening));
+    expect(stream.get()).toMatchObject({ status: "loading", match: null });
+    await settle();
+    expect(stream.get()).toMatchObject({ status: "reconnecting", match: { lastSeq: 2 } });
   });
 
   it("ignores a match that finishes loading after the page has gone", async () => {

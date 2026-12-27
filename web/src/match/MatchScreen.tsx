@@ -138,6 +138,10 @@ function titleWithout(status: StreamState["status"]): string {
   return "Loading the match";
 }
 
+const OLD_MS = 5 * 60_000;
+/** Less than a whole day, or a score from this time yesterday could be taken for one of today. */
+const DAY_MS = 12 * 3_600_000;
+
 /** One line that is always there, so nothing below it moves when it has something to say. */
 function Notice({ state }: { state: StreamState }) {
   return <p className="text-small min-h-5 text-muted">{notice(state)}</p>;
@@ -145,7 +149,8 @@ function Notice({ state }: { state: StreamState }) {
 
 function notice({ match, status, caughtUp }: StreamState): string | null {
   if (match === null) return null;
-  if (status === "reconnecting") return `Reconnecting. Score as of ${formatOvers(match.current.state.legalBalls)}`;
+  // The match kept on the phone can be of another day.
+  if (status === "reconnecting") return ageMs(match) > OLD_MS ? `Reconnecting. Score from ${timeOf(match)}` : `Reconnecting. Score as of ${formatOvers(match.current.state.legalBalls)}`;
   if (status === "offline") return `You are offline. Score from ${timeOf(match)}`;
   if (caughtUp > 0) return `Caught up: ${String(caughtUp)} ball${caughtUp === 1 ? "" : "s"}`;
   return match.lastResult === null ? null : `Last match: ${match.lastResult}`;
@@ -153,5 +158,12 @@ function notice({ match, status, caughtUp }: StreamState): string | null {
 
 function timeOf(match: LiveMatch): string {
   const last = match.balls.at(-1);
-  return last === undefined ? "the last match" : new Date(last.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (last === undefined) return "the last match";
+  const day = ageMs(match) > DAY_MS ? ({ day: "numeric", month: "short" } as const) : {};
+  return new Date(last.ts).toLocaleString([], { ...day, hour: "numeric", minute: "2-digit" });
+}
+
+function ageMs(match: LiveMatch): number {
+  const last = match.balls.at(-1);
+  return last === undefined ? 0 : Date.now() - Date.parse(last.ts);
 }

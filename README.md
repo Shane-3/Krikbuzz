@@ -23,7 +23,8 @@ State on 27 December 2026.
 | G1 Two servers through Redis | Built | Runs like this on the live link; tests stop the leader and lose a Redis message |
 | G2 Three highlights after an innings | Built | Tests of the choice and of the check on 100 simulated innings; Gemini's wording passed the check in 27 of 27 answers. On the live link, a summary came 2.6 s after the last ball of an innings |
 | Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
-| B1 Offline, B2 voice, B3 push | Not built | |
+| B1 Offline scorecard, and a page that can be installed | Built | Tests in Chrome open the page with no network, and replace a kept page by a new version |
+| B2 voice, B3 push | Not built | |
 
 ## Known limits
 
@@ -143,4 +144,5 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-27 | Checks on GitHub and the watch on the live link (quality limits) | Wrote both workflows and the watch, which also looks for a new ball; the first run on GitHub failed, because two tests of the live match assumed a slower machine, and they are now exact | Approved both, and that releases stay on the server so that GitHub holds no key to it |
 | 2026-12-27 | Wicket on the winning run (M2) | Saw "won by 0 wickets" on the live link; wrote a failing test over 2,000 simulated matches, which found it in 10, and changed the simulator and not the engine; searched the whole history for keys and found none | Approved the change of the rule and the release |
 | 2026-12-27 | Commentary by an AI for every ball (M6.1, M6.7) | Compared the brief with what was built and found that the AI wrote only for wickets and sixes; measured the limits of four models with real calls and found that two of them together fit the pace of the match; wrote failing tests, then the turns of the two models, half of the day kept for wickets and sixes, and an evaluation at the pace of the match | Asked for a check against the brief and for every gap to be closed |
+| 2026-12-27 | Offline scorecard (B1) | Wrote failing tests, then the service worker without a library, the match and the last scorecard kept on the phone, the manifest and the icons; the network always comes first, so that no fan stays on an old version | Approved it as the first bonus, and its release if the checks pass |
 | 2026-12-27 | Ask: teams by role and follow-up questions (M6.4 to M6.6) | Found why "the current batting team" was answered for the whole match: code read a side only from its name and dropped the rest; wrote failing tests, then the sides by role, and code that joins a question to the ones before it, so that the AI still writes nothing and sees no earlier answer; planted 13 faults, and all were caught; measured 158 questions again with the real model | Found both faults by asking on the live link; approved the optional `earlier` field and the release |

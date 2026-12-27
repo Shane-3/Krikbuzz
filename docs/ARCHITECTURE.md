@@ -320,6 +320,12 @@ These exclude real networks and TLS, so treat them as a best case.
 
 PostgreSQL is not on this list: it handles one small write every 2.5 s however many fans watch.
 
+### Without a network (B1)
+
+- The service worker (`web/sw/sw.ts`) keeps the page and the files it names. It asks the network first and shows the kept page only after an error or 4 s, so a release reaches everyone on the next visit. It never answers for the API: an old score must not look like a new one.
+- The page keeps the match in localStorage, every 10 s and when it is left: the balls, not the score, so the engine counts them again. It shows them only while no other match can be loaded, with the time of the last ball.
+- Cost: about 220 KB on the phone, and a fan must have visited once.
+
 ## 11. Trade-offs
 
 | Decision | Gain | Cost |

@@ -220,14 +220,17 @@ describe("the colour of a side", () => {
 });
 
 describe("the states of the match screen (M7.2)", () => {
-  const match = played(4, 1);
+  const old = played(4, 1);
+  const match = { ...old, balls: old.balls.map((ball) => ({ ...ball, ts: new Date().toISOString() })) };
   it.each([
     ["loading", { status: "loading" }, "Loading the match"],
     ["a match that did not load", { status: "failed" }, "The match did not load. Trying again."],
     ["an unknown match", { status: "not_found" }, "There is no match here."],
     ["offline with nothing loaded", { status: "offline" }, "You are offline. The match will load when you are back."],
     ["reconnecting", { status: "reconnecting", match }, "Reconnecting. Score as of 0.2"],
+    ["reconnecting, with the match kept on the phone", { status: "reconnecting", match: old }, "Reconnecting. Score from "],
     ["offline", { status: "offline", match }, "You are offline. Score from "],
+    ["offline, with a match of another day", { status: "offline", match: old }, `You are offline. Score from ${new Date(old.balls[0]?.ts ?? "").toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`],
     ["caught up", { match, caughtUp: 7 }, "Caught up: 7 balls"],
     ["caught up by one", { match, caughtUp: 1 }, "Caught up: 1 ball "],
   ] as const)("%s", (_name, state, words) => {

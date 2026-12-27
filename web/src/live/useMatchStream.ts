@@ -1,5 +1,7 @@
 import type { MatchEvent, MatchSnapshot } from "@krikbuzz/shared";
 import { useEffect, useState } from "react";
+import { phoneStorage } from "../storage.js";
+import { createSaved } from "./saved.js";
 import { createStream, type Connection, type StreamOptions, type StreamState } from "./stream.js";
 
 const LOAD_LIMIT_MS = 10_000;
@@ -12,13 +14,17 @@ const FIRST: StreamState = { status: "loading", match: null, caughtUp: 0 };
 export function useMatchStream(matchId: string, onEvent: (event: MatchEvent) => void): StreamState {
   const [state, setState] = useState(FIRST);
   useEffect(() => {
+    const saved = createSaved(matchId, phoneStorage);
     const stream = createStream({
       fetchSnapshot: () => fetchSnapshot(matchId),
       connect: (since, handlers) => connect(matchId, since, handlers),
       onEvent,
+      loadSaved: saved.load,
     });
     stream.subscribe(() => {
-      setState(stream.get());
+      const next = stream.get();
+      setState(next);
+      if (next.status === "live" && next.match !== null) saved.keep(next.match);
     });
     const followNetwork = () => {
       stream.setOnline(navigator.onLine);
@@ -26,9 +32,12 @@ export function useMatchStream(matchId: string, onEvent: (event: MatchEvent) => 
     followNetwork();
     addEventListener("online", followNetwork);
     addEventListener("offline", followNetwork);
+    // A phone may end a hidden page without another word, so this is the last safe moment.
+    document.addEventListener("visibilitychange", saved.flush);
     return () => {
       removeEventListener("online", followNetwork);
       removeEventListener("offline", followNetwork);
+      document.removeEventListener("visibilitychange", saved.flush);
       stream.close();
     };
   }, [matchId, onEvent]);

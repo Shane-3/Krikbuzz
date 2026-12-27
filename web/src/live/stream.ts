@@ -26,6 +26,8 @@ export interface StreamOptions {
   connect: (since: number, handlers: { onMessage: (text: string) => void; onClose: (code: number) => void }) => Connection;
   /** Chat, results and the leaderboard. */
   onEvent: (event: MatchEvent) => void;
+  /** The match kept on the phone. It is shown only while no other can be loaded. */
+  loadSaved?: () => LiveMatch | null;
 }
 
 export interface Stream {
@@ -42,7 +44,7 @@ type Message = BallMessage | HelloMessage | ResetMessage | MatchEvent;
  * back after any break with exactly the balls it missed (M3.2). It has no React in it, so the tests
  * need no browser.
  */
-export function createStream({ fetchSnapshot, connect, onEvent }: StreamOptions): Stream {
+export function createStream({ fetchSnapshot, connect, onEvent, loadSaved = () => null }: StreamOptions): Stream {
   let state: StreamState = { status: "loading", match: null, caughtUp: 0 };
   // Ahead of state.match while missed balls arrive, so the page is drawn once and not once for each.
   let match: LiveMatch | null = null;
@@ -80,7 +82,9 @@ export function createStream({ fetchSnapshot, connect, onEvent }: StreamOptions)
           open();
         },
         () => {
-          if (mine === attempt) retry(state.match === null ? "failed" : "reconnecting");
+          if (mine !== attempt) return;
+          showSaved();
+          retry(state.match === null ? "failed" : "reconnecting");
         },
       );
       return;
@@ -98,6 +102,11 @@ export function createStream({ fetchSnapshot, connect, onEvent }: StreamOptions)
         } else retry("reconnecting");
       },
     });
+  }
+
+  /** Not into `match`: that must be whole and new, and this one is only for the eye. */
+  function showSaved(): void {
+    if (state.match === null) state = { ...state, match: loadSaved() };
   }
 
   function retry(status: "failed" | "reconnecting"): void {
@@ -180,11 +189,12 @@ export function createStream({ fetchSnapshot, connect, onEvent }: StreamOptions)
       if (state.status === "not_found") return;
       if (!online) {
         stop();
+        showSaved();
         set({ status: "offline" });
         return;
       }
       failures = 0;
-      set({ status: match === null ? "loading" : "reconnecting" });
+      set({ status: state.match === null ? "loading" : "reconnecting" });
       open();
     },
     close() {

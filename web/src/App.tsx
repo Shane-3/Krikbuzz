@@ -12,29 +12,18 @@ import { createLastMatch } from "./match/last-match.js";
 import { MatchScreen, type FanActions } from "./match/MatchScreen.js";
 import { createSummaries } from "./match/summaries.js";
 import { createGame, type PickRequest } from "./play/game.js";
+import { phoneStorage } from "./storage.js";
 import { useStore } from "./store.js";
 
 /** The match that never stops (PRD). */
 const MATCH_ID = "demo";
 
-// Each is a function, because with cookies blocked even naming localStorage throws, and session.ts catches it.
-const session = createSession(
-  {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, value) => {
-      localStorage.setItem(key, value);
-    },
-    removeItem: (key) => {
-      localStorage.removeItem(key);
-    },
-  },
-  callApi,
-);
+const session = createSession(phoneStorage, callApi);
 const game = createGame(MATCH_ID, session.call);
 const chat = createChat(MATCH_ID, session.call);
 const ask = createAsk(MATCH_ID, session.call);
 const commentary = createCommentary(MATCH_ID, callApi);
-const lastMatch = createLastMatch(MATCH_ID, callApi);
+const lastMatch = createLastMatch(MATCH_ID, callApi, phoneStorage);
 const summaries = createSummaries(MATCH_ID, callApi);
 
 function receive(event: MatchEvent): void {
@@ -55,21 +44,23 @@ export function App() {
   const signedIn = useStore(session);
   const [sheet, setSheet] = useState<Waiting | null>(null);
   const live = state.status === "live";
+  // Without a network too: then each part says that it did not load, or shows what the phone has kept.
+  const settled = live || state.status === "offline";
   const userId = signedIn?.user.id;
   const round = state.match?.round;
 
   // On the first load and after every break: unlike a ball, a lost message is not sent again.
   useEffect(() => {
-    if (!live) return;
+    if (!settled) return;
     void game.loadTable();
     void chat.load();
     void commentary.load();
     void summaries.load();
-  }, [live]);
+  }, [settled, live]);
   // The first ball of a new match says that the one before it is now the last. Not round_end, because a lost ball is sent again and a lost message is not.
   useEffect(() => {
-    if (live && round !== undefined) void lastMatch.load();
-  }, [live, round]);
+    if (settled && round !== undefined) void lastMatch.load();
+  }, [settled, live, round]);
   useEffect(() => {
     if (live && userId !== undefined) void game.loadPicks();
   }, [live, userId]);

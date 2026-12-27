@@ -177,7 +177,7 @@ Cricket rules the engine must get right: byes and leg byes are not charged to th
 |---|---|---|
 | G1 | Two instances share balls and chat through Redis | clients on different instances see the same `seq` stream; stop the leader and the other takes over |
 | G2 | Summary with exactly 3 highlights when an innings ends, checked like commentary | unit; soak |
-| B1 | PWA opens the last scorecard with no network, showing how old it is | Playwright offline |
+| B1 | PWA opens the last scorecard with no network, showing how old it is. The network is always tried first, so nobody stays on an old version | Playwright offline |
 | B2 | Ask by voice; the button is hidden where the browser has no support | manual on Chrome for Android |
 | B3 | Push for wickets, only after the fan asks for it | manual on Android |
 

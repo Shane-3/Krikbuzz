@@ -229,7 +229,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 | Loading | The layout with empty ball outlines and axis. No shimmer |
 | Reconnecting | Score stays, in Muted, with "Reconnecting. Score as of 12.3" |
 | Caught up | "Caught up: 7 balls", shown for 4 seconds |
-| Offline | "You are offline. Scorecard from 9:42 PM" |
+| Offline | "You are offline. Score from 9:42 PM", with the date if it is from another day. The page also opens like this with no network |
 | No scorecard yet | "The first ball is on its way." |
 | No chat yet | "No messages in this match yet. Say who you are backing." |
 | No predictions yet | "Nobody has scored yet. Pick a band for over 14." |

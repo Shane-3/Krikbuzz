@@ -1,4 +1,4 @@
-import { BALLS_PER_OVER, inningsEnd, surname, type Prediction, type WicketKind } from "@krikbuzz/shared";
+import { BALLS_PER_OVER, describeBall, inningsEnd, surname, type Prediction, type WicketKind } from "@krikbuzz/shared";
 import { sideBatting, type LiveMatch } from "../live/match.js";
 import { freshPick, resultWords } from "../play/overs.js";
 
@@ -6,9 +6,9 @@ const OUT: Record<WicketKind, string> = { bowled: "bowled", caught: "caught", lb
 
 /**
  * What a screen reader hears after a ball: wickets, fours, sixes, over ends and what a pick gave, in whole sentences.
- * Null for the rest, because a sentence every 2.5 seconds would leave no room for anything else.
+ * Null for the rest, because a sentence every 2.5 seconds would leave no room for anything else, unless the fan asks for `every` ball.
  */
-export function announcement(match: LiveMatch, picks: readonly Prediction[]): string | null {
+export function announcement(match: LiveMatch, picks: readonly Prediction[], every = false): string | null {
   const ball = match.balls.at(-1);
   if (ball === undefined) return null;
   const { state } = match.current;
@@ -20,6 +20,7 @@ export function announcement(match: LiveMatch, picks: readonly Prediction[]): st
   if (overDone) {
     said.push(`End of over ${String(ball.over + 1)}, ${String(state.overRuns)} run${state.overRuns === 1 ? "" : "s"}.`);
   }
+  if (said.length === 0 && every) said.push(describeBall(ball));
   if (said.length === 0) return null;
   said.push(`${match[sideBatting(match)]} ${String(state.runs)} for ${String(state.wickets)}.`);
   const fresh = overDone || inningsEnd(state) !== null ? freshPick(picks, match) : null;

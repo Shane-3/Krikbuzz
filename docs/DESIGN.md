@@ -242,7 +242,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 
 - Touch targets are at least 44 px. Focus is a 3 px ink outline with a 2 px gap.
 - The prediction bands are one radio group: arrow keys move, Enter confirms.
-- One polite status region announces wickets, fours, sixes and over ends in full sentences: "Wicket. Vettath caught for 41. Mariners 96 for 4." A setting turns on every ball.
+- One polite status region announces wickets, fours, sixes and over ends in full sentences: "Wicket. Vettath caught for 41. Mariners 96 for 4." A setting below the balls, "Screen reader says every ball", turns on the rest.
 - The over wall has a table alternative with over, runs and wickets.
 - In chat, Enter does not send while a word is being composed on an Indian language keyboard.
 

@@ -9,7 +9,9 @@ import type { StreamState } from "../live/stream.js";
 import type { GameState, PickRequest } from "../play/game.js";
 import { gameLine, nextOver } from "../play/overs.js";
 import { PointsTable } from "../play/PointsTable.js";
+import { Switch } from "../Switch.js";
 import { announcement } from "./announce.js";
+import { useEveryBall } from "./useEveryBall.js";
 import { BallFeed } from "./BallFeed.js";
 import type { Lines } from "./commentary.js";
 import type { LastMatchState } from "./last-match.js";
@@ -50,6 +52,7 @@ interface MatchScreenProps {
 export function MatchScreen({ state, user, game, chat, lines, ask, last, summaries, actions }: MatchScreenProps) {
   const { match, status } = state;
   const wide = useWide();
+  const [every, setEvery] = useEveryBall();
   const quiet = status === "reconnecting" || status === "offline";
   const picks = game.picks.filter((pick) => pick.round === match?.round);
   const next = match === null ? null : nextOver(match);
@@ -61,7 +64,8 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, summari
       <Header user={user} actions={actions} />
       {/* One polite region for the page. It is always here, because a region added with its text is often not read. */}
       <p aria-live="polite" className="sr-only">
-        {match !== null && status === "live" ? announcement(match, picks) : null}
+        {/* A new element for each ball, because two equal sentences in a row would be read once. */}
+        {match !== null && status === "live" ? <span key={match.lastSeq}>{announcement(match, picks, every)}</span> : null}
       </p>
       {status === "not_found" ? (
         <p>There is no match here.</p>
@@ -94,7 +98,12 @@ export function MatchScreen({ state, user, game, chat, lines, ask, last, summari
             <Tabs
               label="Match"
               tabs={[
-                { name: "Balls", panel: match !== null && <BallFeed key={match.round} round={match.round} balls={match.balls} lines={lines} summaries={summaries} /> },
+                { name: "Balls", panel: match !== null && (
+                    <>
+                      <BallFeed key={match.round} round={match.round} balls={match.balls} lines={lines} summaries={summaries} />
+                      <Switch label="Screen reader says every ball" on={every} onChange={setEvery} />
+                    </>
+                  ) },
                 { name: "Scorecard", panel: <ScorecardPanel match={match} last={last} summaries={summaries} onReload={actions.reloadLast} /> },
                 { name: "Chat", panel: <ChatPanel chat={chat} balls={match?.balls ?? []} onSend={actions.send} onReload={actions.reloadChat} /> },
                 ...(wide ? [] : [{ name: "Points", panel: points }]),

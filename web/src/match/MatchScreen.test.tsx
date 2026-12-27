@@ -367,6 +367,12 @@ describe("the mark of a ball, in a scorer's notation", () => {
 });
 
 describe("what a screen reader hears (M7.4)", () => {
+  it("is every ball if the fan asks for it, and still the whole sentence for a wicket", () => {
+    expect(announcement(played(1), [], true)).toBe("1 run. Mariners 1 for 0.");
+    expect(announcement(played(1), [], false)).toBeNull();
+    expect(announcement(played(4), [], true)).toBe(announcement(played(4), []));
+  });
+
   it.each([
     ["nothing for an ordinary ball", [4, 1], null],
     ["a four", [0, 4], "Four. A has 4. Mariners 4 for 0."],

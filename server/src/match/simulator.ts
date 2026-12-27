@@ -8,6 +8,7 @@ import {
   possibleWickets,
   type Delivery,
   type InningsState,
+  totalRuns,
   type Random,
   type WicketKind,
 } from "@krikbuzz/shared";
@@ -59,7 +60,9 @@ export function nextDelivery(match: MatchState, rand: Random, asked?: AskedOutco
   const outcome = asked === undefined ? pickWeighted(rand, OUTCOMES[phase]) : ASKED[asked];
   const isOut = asked === undefined ? rand() < WICKET_CHANCE[phase] * outcome.wicketChance : asked === "wicket";
   let d: Delivery = { batter, nonStriker, bowler, runs: outcome.runs, extraType: outcome.extraType, byeType: outcome.byeType, wicket: null };
-  if (isOut) d = withWicket(match, d, rand);
+  // The winning run ends the match (Law 16), so nobody can be out on that ball: "won by 0 wickets" is no result.
+  const wins = s.target !== null && s.runs + totalRuns(d) >= s.target;
+  if (isOut && !wins) d = withWicket(match, d, rand);
 
   const [shot, zone] = pickWeighted(rand, SHOTS[shotKey(d)]);
   return { innings: match.innings, over: Math.floor(s.legalBalls / BALLS_PER_OVER), delivery: match.deliveriesThisOver + 1, d, shot, zone };

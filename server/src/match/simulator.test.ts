@@ -52,6 +52,12 @@ describe(`the simulator over ${String(MATCHES)} seeded matches`, () => {
     }
   });
 
+  it("lets no wicket fall on the ball that wins the match, because the match is then over (Law 16)", () => {
+    const won = played.filter(({ final }) => inningsEnd(final.current) === "target");
+    expect(won.length).toBeGreaterThan(500);
+    expect(won.filter(({ balls }) => balls.at(-1)?.d.wicket !== null)).toEqual([]);
+  });
+
   it("gives the same match, ball for ball, for the same seed", () => {
     expect(playMatch(7).balls).toEqual(playMatch(7).balls);
     expect(playMatch(7).balls).not.toEqual(playMatch(8).balls);

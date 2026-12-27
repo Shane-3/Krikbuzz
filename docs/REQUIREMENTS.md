@@ -84,6 +84,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | Where is the summary of an earlier innings? | `GET /api/matches/:id/summaries`, open to everyone, gives `{summaries:[...]}`: those of the match in play and the one before it, oldest first. 404 for an unknown match |
 | What does `simulate` take? | `count`: 1 to 6 balls, 1 if left out. `outcome`: `0`, `1`, `2`, `3`, `4`, `6`, `wicket`, `wide` or `no_ball`, the same for every ball of the call; random if left out. A run count may also be a number. On a free hit, a `wicket` is a run out |
 | How much can an admin bowl? | 30 balls a minute, then 429 with `Retry-After`. The live match goes on beside it |
+| A wicket on the ball that wins the match | Not simulated: the winning run ends the match, as Law 16 says. The engine still accepts one, because it must read older balls |
 | Penalty runs for fielding offences (5) | Not simulated: the simulator has no fielding offences |
 | `since` older than retained balls | REST returns all retained balls plus `"truncated": true`; WebSocket sends `reset` first |
 

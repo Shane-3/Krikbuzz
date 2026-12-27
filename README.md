@@ -17,7 +17,7 @@ State on 27 December 2026.
 | M3 Realtime and replay | Built | 200 random reconnects lose and repeat nothing. In 15 minutes on the live link, 50 of 50 clients got every ball, the slowest after 170 ms, with 1,275 reconnects among them |
 | M4 Predictions and points table | Built | Tests that race a prediction against the first ball of its over; all 40 results of a match worked out again from its balls |
 | M5 Chat and abuse filter | Built | On our set of 153 lines, all the abuse is blocked and 1 of 85 clean lines is wrongly blocked |
-| M6 Commentary | Built | 500 lines pass the check on names and numbers, and fail it with a wrong one put in. In 15 minutes on the live link, every ball got one line, the slowest after 4.1 s. With real calls at the pace of the match, 21 of 24 lines of the AI passed the check, and the others are replaced |
+| M6 Commentary | Built | 500 lines pass the check on names and numbers, and fail it with a wrong one put in. In 15 minutes on the live link, every ball got one line, the slowest after 4.1 s. With real calls at the pace of the match, 18 to 21 of 24 balls got a line of the AI that passed the check while the free limit of the day lasted; the others get a prepared line |
 | M6 Ask the match | Built | On our set of 158 questions, 99 of 102 are understood, all 40 outside the data are refused, and none of 16 hidden instructions has an effect |
 | M7 The page | Built, partly checked | Tests in Chrome: no sideways scroll at 320, 390, 768 and 1440 px, everything works by keyboard, axe finds nothing against WCAG AA, and nothing moves for a fan who asks for less motion. Lighthouse gives the live link 100 for accessibility and 99 for performance. A fan can have a screen reader say every ball. No screen reader has been tried |
 | G1 Two servers through Redis | Built | Runs like this on the live link; tests stop the leader and lose a Redis message |
@@ -25,7 +25,7 @@ State on 27 December 2026.
 | Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
 | B1 Offline scorecard, and a page that can be installed | Built | Tests in Chrome open the page with no network, and replace a kept page by a new version |
 | B2 Ask by voice | Built, partly checked | Tests in Chrome with a stand-in for the speech service. Not yet tried with a real voice |
-| B3 Notifications for wickets | Built, partly checked | Tests with a stand-in for the push service. On the live link, Chrome and Edge on Windows showed real wickets, through the services of Google and Microsoft. Not yet tried on a phone |
+| B3 Notifications for wickets | Built, partly checked | Tests with a stand-in for the push service. On the live link, Chrome and Edge on Windows showed real wickets, through the services of Google and Microsoft, and the page says so if Windows hides them. Not yet tried on a phone |
 
 ## Known limits
 

@@ -198,7 +198,8 @@ Cricket rules the engine must get right: byes and leg byes are not charged to th
 
 - [x] Repo public and created after 21 December, with real commits on each day
 - [x] `git log -p | grep` finds no keys; secret scanning is on; only `.env.example` is committed
-- [ ] Live link works in an incognito window and on mobile data
+- [x] Live link works in an incognito window
+- [ ] Live link works on mobile data
 - [x] README.md: setup, `.env.example`, test logins, feature status, AI usage log
 - [x] ARCHITECTURE.md: diagram, data model, trade-offs
 - [x] Contract tests pass against the live link

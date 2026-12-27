@@ -1,4 +1,4 @@
-import { OFFERED, surname, type Answer } from "@krikbuzz/shared";
+import { EARLIER, OFFERED, surname, type Answer, type Exchange } from "@krikbuzz/shared";
 import { ApiError } from "../api.js";
 import type { LiveMatch } from "../live/match.js";
 import { createStore, type Store } from "../store.js";
@@ -50,7 +50,8 @@ export function createAsk(matchId: string, call: (path: string, body?: unknown) 
       if (asking !== null || waitS > 0) return;
       change({ asking: question, problem: null });
       try {
-        const { answer, from } = (await call(`/matches/${matchId}/ask`, { question })) as Answer;
+        const earlier = before(store.get().answers, round);
+        const { answer, from } = (await call(`/matches/${matchId}/ask`, { question, ...(earlier.length > 0 && { earlier }) })) as Answer;
         const { answers, draft } = store.get();
         change({ asking: null, answers: [{ id: ++lastId, round, question, answer, from }, ...answers].slice(0, KEPT), draft: draft.trim() === question ? "" : draft });
       } catch (error) {
@@ -64,6 +65,14 @@ export function createAsk(matchId: string, call: (path: string, body?: unknown) 
       change({ answers: [], draft: "", problem: null });
     },
   };
+}
+
+/** What the next question can add to, newest first. A refused question has nothing to add to. */
+function before(answers: readonly Answered[], round: number): Exchange[] {
+  return answers
+    .filter((one) => one.round === round && one.from !== null)
+    .slice(0, EARLIER.max)
+    .map(({ question, answer }) => ({ question, answer: answer.slice(0, EARLIER.answer) }));
 }
 
 /** Three real questions to tap (DESIGN.md). They stay the same through an innings, so none changes under a finger. */

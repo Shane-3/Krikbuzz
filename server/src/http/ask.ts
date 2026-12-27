@@ -1,3 +1,4 @@
+import { EARLIER } from "@krikbuzz/shared";
 import { Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
@@ -9,7 +10,11 @@ import { HttpError, tooMany } from "./errors.js";
 import { fanText, MatchId } from "./params.js";
 
 const QUESTIONS: Limit = { name: "ask", max: 10, windowMs: 60_000 };
-const AskBody = z.object({ question: fanText("a question", 200) });
+const Question = fanText("a question", 200);
+const AskBody = z.object({
+  question: Question,
+  earlier: z.array(z.object({ question: Question, answer: z.string().max(EARLIER.answer) })).max(EARLIER.max).optional(),
+});
 
 export interface AskOptions {
   pool: pg.Pool;
@@ -28,7 +33,7 @@ export function askRouter({ pool, tokens, limiter, ask }: AskOptions): Router {
     const taken = await limiter.take(QUESTIONS, user.id);
     if (!taken.allowed) throw tooMany("questions", taken.retryAfterS);
     const matchId = MatchId.safeParse(req.params.id);
-    const answer = matchId.success ? await ask(matchId.data, body.data.question) : null;
+    const answer = matchId.success ? await ask(matchId.data, body.data.question, body.data.earlier) : null;
     if (answer === null) throw new HttpError(404, "not_found", "There is no match with this id.");
     // A refusal is an answer too: the request was good, and nothing the fan sends again would change it.
     res.json(answer);

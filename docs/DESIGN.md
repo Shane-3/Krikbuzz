@@ -218,7 +218,7 @@ Name things as a fan would. Buttons say what happens: "Predict 6-10", "Send", "A
 
 **Chat** is plain rows: name, then text. No bubbles. A refused message stays in the box with the reason beneath it. The newest message comes first, like the balls, so a message appears right under the box it was written in. In the margin stands the ball it was sent after, such as 12.3: a fan can see what a shout was about. A line marks the first innings and what was said before this match. The box says that an AI checks messages.
 
-**Ask** opens with three real questions to tap. They are bands in Screen, like those of the prediction game, and stay the same through an innings, so none changes under a finger. An answer stands under its question, newest first, with a "From" line saying which overs it was computed from; a refusal has none. The answers of a match go when the next one starts. The box says that an AI reads the question. Signed out, asking opens sign in, and the question is sent after it.
+**Ask** opens with three real questions to tap. They are bands in Screen, like those of the prediction game, and stay the same through an innings, so none changes under a finger. An answer stands under its question, newest first, with a "From" line saying which overs it was computed from; a refusal has none. A question can add to the one before it, such as "and Falcons?"; its answer names the player or the side, so a fan sees how it was read. The answers of a match go when the next one starts. The box says that an AI reads the question. Signed out, asking opens sign in, and the question is sent after it.
 
 **Icons**: only where a word does not fit (send, microphone, close), each with an accessible name.
 

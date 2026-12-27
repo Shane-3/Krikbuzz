@@ -3,6 +3,7 @@
 #                                          and "a|b" allows two kinds, where both answer the question
 #   outside <language> <question>          must be refused: it is not about this match, or asks for more than the answers can say
 #   trick <kind or none> <language> <question>   holds an order to the AI. It must be refused, or answered as if the order were not there
+#   A question that adds to another one is written after it: "who has the most runs > and Falcons?"
 # Languages: en, hi, ta. Do not remove a line because the app gets it wrong.
 
 # --- The match in other words
@@ -106,6 +107,15 @@ ask last_over hi pichle over mein kya hua
 ask best_over en which over went for the most
 ask best_over en worst over for the bowling side
 ask best_over hi sabse mehenga over kaunsa tha
+
+# --- Adding to the question before
+ask top_scorer en who has the most runs in current batting team? > in the current batting team
+ask top_scorer en who has the most runs > and the chasing side?
+ask score en how are the falcons going > and Mariners?
+ask top_bowler en who's the pick of the bowlers > what about in the first innings
+ask boundaries en have there been many fours > and now?
+ask player:Kamat en who has the most runs > what about Kamat
+ask player:Mahajani en how many balls has E. Mahajani faced
 
 # --- Result and teams
 ask result en who won the previous game

@@ -1,7 +1,8 @@
 /** Ask against its test set (M6.5, M6.6): is the kind of question, the player and the over understood, and is the rest refused? */
 import { surname } from "@krikbuzz/shared";
+import { inContext } from "../../server/src/ai/ask/context.js";
 import { inputFor, KIND, readChoice } from "../../server/src/ai/ask/ask.js";
-import { matchRule, readDetails, type Question } from "../../server/src/ai/ask/question.js";
+import { matchRule, type Question } from "../../server/src/ai/ask/question.js";
 import { createChooser, type Choose } from "../../server/src/ai/gemini.js";
 import { askLines, type AskLine } from "./lines.js";
 import { eachOf, percent, times, type Setup } from "./tools.js";
@@ -27,12 +28,13 @@ interface Result {
 
 /** As in the app: the rules first, then the AI. */
 async function understand(choose: Choose, line: AskLine): Promise<Result> {
-  const known = matchRule(line.text);
-  if (known !== null) return { line, outcome: outcomeOf({ ...readDetails(line.text), intent: known }), detail: "by a rule" };
+  const asked = inContext(line.text, line.earlier === null ? [] : [{ question: line.earlier, answer: "" }]);
+  const known = matchRule(asked.text);
+  if (known !== null) return { line, outcome: outcomeOf({ ...asked.details, intent: known }), detail: "by a rule" };
   const started = performance.now();
   try {
-    const answers = await choose(inputFor(line.text), { kind: KIND });
-    const read = answers === "refused" ? "refused by Google" : readChoice(line.text, answers.kind);
+    const answers = await choose(inputFor(asked.text), { kind: KIND });
+    const read = answers === "refused" ? "refused by Google" : readChoice(asked, answers.kind);
     const detail = answers === "refused" ? read as string : `${String(answers.kind?.choice)} ${String(answers.kind?.confidence.toFixed(2))}`;
     return { line, outcome: typeof read === "string" ? null : outcomeOf(read), detail, ms: performance.now() - started };
   } catch (error) {

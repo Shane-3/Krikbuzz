@@ -122,8 +122,10 @@ function sideOf(plain: string): string | null {
   const [only] = named;
   if (only === undefined || named.length > 1) return null;
   const against = [...plain.matchAll(sideIn(only))].some(([, word]) => word !== undefined);
-  return against ? (SIDES.find((name) => name !== only) ?? null) : only;
+  return against ? otherSide(only) : only;
 }
+
+export const otherSide = (side: string) => (side === MARINERS.name ? FALCONS.name : MARINERS.name);
 
 const DOING = "(?:team|side) (?:(?:that|which|who) )?(?:is |are )?";
 const ROLES: Record<Role, string> = {
@@ -182,10 +184,13 @@ const COMMON: Partial<Record<Intent, string[]>> = {
 };
 
 /** They change nothing: "Can you tell me the score please" is "score". A word such as "not" or "powerplay" stays, so the question is not a common one. */
-const FILLERS = new Set("a an the is are was were has have had been do does did for of by in to can could you tell me us please i want know so far now currently hey hi ok".split(" "));
+const FILLERS = new Set("a an the is are was were has have had been do does did for of by in to can could you tell me us please i want know so far now currently then hey hi ok".split(" "));
+
+/** How a follow-up question starts. */
+const LEAD = /^(?:(?:ok|okay|so|and|but|also|only|just|same|from|with|what about|how about) )+/;
 
 function bare(text: string): string {
-  let plain = simplify(text).replace(/\b(?:in|of) (?:this|the) (?:match|game)\b/g, " ").replace(INNINGS, " ").replace(OVER, " NUMBERED ");
+  let plain = simplify(text).replace(LEAD, "").replace(/\b(?:in|of) (?:this|the) (?:match|game)\b/g, " ").replace(INNINGS, " ").replace(OVER, " NUMBERED ");
   for (const name of PLAYERS) plain = plain.replace(playerIn(name), "PLAYER");
   for (const name of SIDES) plain = plain.replace(sideIn(name), " ");
   for (const role of Object.keys(ROLES) as Role[]) plain = plain.replace(roleIn(role), " ");
@@ -197,4 +202,9 @@ const RULES = new Map(Object.entries(COMMON).flatMap(([intent, texts]) => texts.
 /** The kind of a common question, or null if the text says anything more, or less. */
 export function matchRule(text: string): Intent | null {
   return RULES.get(bare(text)) ?? null;
+}
+
+/** Whether a text names a side or an innings, or says "now", and nothing else: "in the second innings?" */
+export function addsOnly(text: string, { side, role, innings }: Details): boolean {
+  return bare(text) === "" && (side !== null || role !== null || innings !== null || /\bnow\b/i.test(text));
 }

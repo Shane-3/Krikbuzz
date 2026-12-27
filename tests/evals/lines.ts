@@ -29,6 +29,8 @@ export interface AskLine {
   kinds: string[];
   language: string;
   text: string;
+  /** The question before it, if it adds to one. */
+  earlier: string | null;
 }
 
 export function askLines(): AskLine[] {
@@ -38,6 +40,7 @@ export function askLines(): AskLine[] {
     .map((line) => {
       const [, group, kinds = "none", language, text] = /^(?:(ask|trick)(?= \S+ (?:en|hi|ta) ) (\S+)|(?:outside)) (en|hi|ta) (.+)$/.exec(line) ?? [];
       if (language === undefined || text === undefined) throw new Error(`ask.txt: cannot read "${line}"`);
-      return { group: (group ?? "outside") as AskLine["group"], kinds: kinds === "none" ? [] : kinds.split("|"), language: LANGUAGES[language as keyof typeof LANGUAGES], text };
+      const [last = "", before = null] = text.split(" > ").reverse();
+      return { earlier: before, group: (group ?? "outside") as AskLine["group"], kinds: kinds === "none" ? [] : kinds.split("|"), language: LANGUAGES[language as keyof typeof LANGUAGES], text: last };
     });
 }

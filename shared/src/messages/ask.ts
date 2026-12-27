@@ -1,3 +1,12 @@
+/** A question of the same match that was answered before, so that the next one can add to it. */
+export interface Exchange {
+  question: string;
+  answer: string;
+}
+
+/** How many of them a request can carry, newest first, and how many characters of each answer. */
+export const EARLIER = { max: 5, answer: 500 } as const;
+
 /** POST /api/matches/:id/ask. */
 export interface Answer {
   answer: string;

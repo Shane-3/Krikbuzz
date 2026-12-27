@@ -1,8 +1,9 @@
-import type { Answer } from "@krikbuzz/shared";
+import type { Answer, Exchange } from "@krikbuzz/shared";
 import type pg from "pg";
 import { takeCall } from "../budget.js";
 import type { Choice, ChoiceQuestion, Choose } from "../gemini.js";
 import { answerTo } from "./answer.js";
+import { inContext, type InContext } from "./context.js";
 import { loadMatch } from "./match.js";
 import { closestPlayer, INTENT_MEANINGS, INTENTS, matchRule, readDetails, type Intent, type Question } from "./question.js";
 
@@ -34,31 +35,31 @@ export interface AskerOptions {
   onError: (error: unknown) => void;
 }
 
-/** Null if there is no such match. */
-export type Ask = (matchId: string, text: string) => Promise<Answer | null>;
+/** `earlier` holds the questions before this one, newest first. Null if there is no such match. */
+export type Ask = (matchId: string, text: string, earlier?: readonly Exchange[]) => Promise<Answer | null>;
 
 /**
  * Answers a question about the round in play (M6.4 to M6.7). The AI can only choose which kind of question
  * it is. The names are read by code, the numbers come from the stored balls, and the words from answer.ts.
  */
 export function createAsker(options: AskerOptions): Ask {
-  return async (matchId, text) => {
+  return async (matchId, text, earlier = []) => {
     // Before the balls are read, so the answer is not older than the wait for the AI.
-    const understood = await understand(options, text);
+    const understood = await understand(options, inContext(text, earlier));
     const match = await loadMatch(options.pool, matchId);
     if (match === null) return null;
     return typeof understood === "string" ? { answer: REFUSALS[understood], from: null } : answerTo(understood, match);
   };
 }
 
-async function understand({ pool, choose, dailyCap, onError }: AskerOptions, text: string): Promise<Question | keyof typeof REFUSALS> {
-  const known = matchRule(text);
-  if (known !== null) return { ...readDetails(text), intent: known };
+async function understand({ pool, choose, dailyCap, onError }: AskerOptions, asked: InContext): Promise<Question | keyof typeof REFUSALS> {
+  const known = matchRule(asked.text);
+  if (known !== null) return { ...asked.details, intent: known };
   if (choose === null) return "busy";
   try {
     if (!(await takeCall(pool, "ask", dailyCap))) return "busy";
-    const answers = await choose(inputFor(text), { kind: KIND });
-    return answers === "refused" ? "outside" : readChoice(text, answers.kind);
+    const answers = await choose(inputFor(asked.text), { kind: KIND });
+    return answers === "refused" ? "outside" : readChoice(asked, answers.kind);
   } catch (error) {
     onError(error);
     return "busy";
@@ -73,10 +74,9 @@ export function inputFor(text: string): string {
 }
 
 /** The choice is text from outside, so only one of our own kinds counts. */
-export function readChoice(text: string, kind: Choice | undefined): Question | "outside" | "player" | "over" {
+export function readChoice({ text, details }: InContext, kind: Choice | undefined): Question | "outside" | "player" | "over" {
   const intent = INTENTS.find((one): one is Intent => one === kind?.choice);
   if (kind === undefined || intent === undefined || kind.confidence < SURE_FROM) return "outside";
-  const details = readDetails(text);
   if (intent === "over" && details.over === null) return "over";
   if (intent !== "player" || details.players.length > 0) return { ...details, intent };
   const name = closestPlayer(text);

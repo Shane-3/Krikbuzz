@@ -180,8 +180,10 @@ describe("Ask", () => {
     const { answer, from } = good(await post(`${DEMO}/ask`, { question: "What is the score?" }, fan), 200, shapes.Answer);
     expect(answer).toMatch(/\d+/);
     expect(from).not.toBeNull();
+    const next = good(await post(`${DEMO}/ask`, { question: "and in the first innings?", earlier: [{ question: "What is the score?", answer }] }, fan), 200, shapes.Answer);
+    expect(next.from).toContain("first innings");
     fails(await post(`${NOWHERE}/ask`, { question: "What is the score?" }, fan), 404, "not_found");
-    const more = await Promise.all(Array.from({ length: 9 }, () => post(`${DEMO}/ask`, { question: "What is the score?" }, fan)));
+    const more = await Promise.all(Array.from({ length: 8 }, () => post(`${DEMO}/ask`, { question: "What is the score?" }, fan)));
     const refused = more.filter(({ status }) => status === 429);
     expect(refused).toHaveLength(1);
     for (const reply of refused) fails(reply, 429, "rate_limited");

@@ -18,7 +18,7 @@ Paths, field names and tool names are fixed. Do not rename them.
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | fan | 201 `{prediction}` | 400, 401, 409 `locked` or `already_predicted` |
 | `GET /api/matches/:id/leaderboard` | open | 200 `{leaderboard:[{rank,name,points,...}]}` | 404 |
 | `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 422 `blocked`, 429 `rate_limited` |
-| `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer}` | 400, 401, 429 |
+| `POST /api/matches/:id/ask` `{question,earlier?}` | fan | 200 `{answer}` | 400, 401, 429 |
 | `POST /api/matches/:id/simulate` `{count?,outcome?}` | admin | 200 `{balls:[...]}` | 400, 401 no token, 403 fan, 404, 429 |
 | `WS /ws?matchId=<id>&since=<seq>` | open | messages below | close code 4404 for an unknown match |
 
@@ -77,6 +77,7 @@ Every error is `{"error":{"code":"locked","message":"Over 13 has started. Predic
 | What is in the answer to a question? | `answer`, one or more sentences, and `from`, the balls it was worked out from, such as "the first innings, up to 12.3 overs". `from` is `null` if the question was refused |
 | What status does a refused question get? | 200, with an `answer` that says what can be asked: the request was good, and sending it again would change nothing. 404 for an unknown match |
 | How many questions can a fan ask? | 10 a minute, then 429 with `Retry-After`. A question has 1 to 200 characters |
+| What is `earlier` in a question? | Optional: up to 5 questions of this match that were answered before, newest first, each `{question, answer}`, with at most 500 characters of the answer. With it, "and Falcons?" or "is he out?" is understood. The server stores none of it |
 | What is in the scorecard? | `{scorecard, last}`: the match in play and the one before it, or `null` if there is none. Each has `round`, `innings` and `result`, which is `null` until the match ends. The chase is there as soon as the first innings has ended |
 | What is in an innings of the scorecard? | `team`, `runs`, `wickets`, `overs`, `runRate`, `target`, `batters` in the order they came in, each with `out` (`kind`, `bowler`, `fielder`) or `null`, `extras` with their `total`, `fallOfWickets` with the score just after each, and `bowlers` with `economy`. 404 for an unknown match |
 | What does `round_end` carry? | `matchId`, `ballSeq` of the last ball, `round` and `result`, such as "Falcons won by 3 wickets". It is sent once the next match is open, so the scorecard then has this one as `last`. A lost one is not sent again; the balls tell the same |

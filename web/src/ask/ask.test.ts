@@ -28,6 +28,21 @@ describe("asking", () => {
     ]);
   });
 
+  it("sends the last five questions of this match that had an answer, newest first, so that the next one can add to them", async () => {
+    const long = { answer: "a".repeat(600), from: "this match" };
+    const replies = [answer, { answer: "I can only answer from this match.", from: null }, long, answer, answer, answer, answer];
+    const call = vi.fn<(path: string, body?: unknown) => Promise<unknown>>(() => Promise.resolve(replies.shift() ?? answer));
+    const ask = createAsk("demo", call);
+    await ask.send("Of the match before", 3);
+    for (const question of ["Refused?", "1?", "2?", "3?", "4?", "5?", "and Falcons?"]) await ask.send(question, 4);
+    const sent = (n: number) => call.mock.calls.at(n)?.[1];
+    expect(sent(1)).toEqual({ question: "Refused?" });
+    expect(sent(3)).toEqual({ question: "2?", earlier: [{ question: "1?", answer: "a".repeat(500) }] });
+    expect((sent(-1) as { earlier: { question: string }[] }).earlier.map(({ question }) => question)).toEqual(["5?", "4?", "3?", "2?", "1?"]);
+    await ask.send("6?", 4);
+    expect((sent(-1) as { earlier: { question: string }[] }).earlier).toHaveLength(5);
+  });
+
   it("shows the question while it waits, and sends no other one meanwhile", async () => {
     let done: (value: unknown) => void = () => undefined;
     const call = vi.fn(() => new Promise((resolve) => (done = resolve)));

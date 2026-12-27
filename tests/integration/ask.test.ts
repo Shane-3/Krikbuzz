@@ -36,12 +36,12 @@ afterEach(async () => {
 
 type Reply = Partial<Answer> & { error?: { code: string; message: string } };
 
-async function ask(question: unknown, { fan = asha, matchId = "demo" }: { fan?: TestFan | null; matchId?: string } = {}): Promise<{ status: number; retryAfter: string | null; body: Reply; ms: number }> {
+async function ask(question: unknown, { fan = asha, matchId = "demo", earlier }: { fan?: TestFan | null; matchId?: string; earlier?: unknown } = {}): Promise<{ status: number; retryAfter: string | null; body: Reply; ms: number }> {
   const started = performance.now();
   const response = await fetch(`${app.url}/api/matches/${matchId}/ask`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(fan === null ? {} : { authorization: `Bearer ${fan.token}` }) },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, earlier }),
   });
   return { status: response.status, retryAfter: response.headers.get("retry-after"), body: (await response.json()) as Reply, ms: performance.now() - started };
 }
@@ -96,6 +96,32 @@ describe("POST /api/matches/:id/ask", () => {
     expect(refused?.body.error?.code).toBe("rate_limited");
     expect(Number(refused?.retryAfter)).toBeGreaterThan(0);
     expect((await ask("What is the score?", { fan: await newFan(db.pool, "Ravi") })).status).toBe(200);
+  });
+});
+
+describe("a question that follows another one", () => {
+  const first = { question: "Who has the most runs?", answer: "A. Pereira of Mariners has the most runs, 9 from 9 balls." };
+
+  it("is read together with it, without an AI if both are common", async () => {
+    await bowlBalls(db.pool, 100);
+    const { body } = await ask("in the current batting team", { earlier: [first] });
+    expect(body.answer).toMatch(/ of (Mariners|Falcons) has the most runs, | have the most runs, |^Nobody has scored a run yet/);
+    expect(body).toEqual((await ask("Who has the most runs in the current batting team?")).body);
+    expect((await ask("is he out?", { earlier: [first] })).body.answer).toMatch(/^A\. Pereira /);
+    expect(gemini.calls).toEqual([]);
+  });
+
+  it("asks the AI about the first one again if only the AI knew its kind, and never sends an answer", async () => {
+    gemini.reply = choosing({ kind: "boundaries" });
+    const { body } = await ask("and Mariners?", { earlier: [{ question: "zebra, have there been many fours?", answer: "Mariners have hit 9 fours and 1 six." }] });
+    expect(body.answer).toMatch(/^Mariners have hit /);
+    expect(JSON.parse(gemini.calls[0]?.body.input ?? "")).toEqual({ question: "zebra, have there been many fours?" });
+    expect(app.lines.join("")).not.toContain("zebra");
+  });
+
+  it.each([["yes"], [[{ question: "Who has the most runs?" }]], [[{ ...first, question: "" }]], [[{ ...first, answer: "a".repeat(501) }]], [Array(6).fill(first)]])("refuses earlier questions that are not in the right form: %j", async (earlier) => {
+    const { status, body } = await ask("is he out?", { earlier });
+    expect([status, body.error?.code]).toEqual([400, "invalid"]);
   });
 });
 

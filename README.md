@@ -8,7 +8,7 @@ The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and the requireme
 
 ## Feature status
 
-State on 26 December 2026.
+State on 27 December 2026.
 
 | Part | Status | How it was checked |
 |---|---|---|
@@ -19,7 +19,7 @@ State on 26 December 2026.
 | M5 Chat and abuse filter | Built | On our set of 153 lines, all the abuse is blocked and 1 of 85 clean lines is wrongly blocked |
 | M6 Commentary | Built | 500 lines pass the check on names and numbers, and fail it with a wrong one put in. In 15 minutes on the live link, every ball got one line, the slowest after 4.1 s |
 | M6 Ask the match | Built | On our set of 148 questions, 91 of 92 are understood, all 40 outside the data are refused, and none of 16 hidden instructions has an effect |
-| M7 The page | Built, partly checked | Tests in Chrome: no sideways scroll at 320, 390, 768 and 1440 px, everything works by keyboard, axe finds nothing against WCAG AA, and nothing moves for a fan who asks for less motion. No screen reader has been tried |
+| M7 The page | Built, partly checked | Tests in Chrome: no sideways scroll at 320, 390, 768 and 1440 px, everything works by keyboard, axe finds nothing against WCAG AA, and nothing moves for a fan who asks for less motion. Lighthouse gives the live link 100 for accessibility and 99 for performance. No screen reader has been tried |
 | G1 Two servers through Redis | Built | Runs like this on the live link; tests stop the leader and lose a Redis message |
 | G2 Three highlights after an innings | Built | Tests of the choice and of the check on 100 simulated innings; Gemini's wording passed the check in 27 of 27 answers. On the live link, a summary came 2.6 s after the last ball of an innings |
 | Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
@@ -140,3 +140,5 @@ For a new version: `git pull && sh deploy/release.sh`. It restarts one copy of t
 | 2026-12-26 | Scorecard and `round_end` (section 1, M7.1 to M7.5 for the new tab) | Wrote failing tests, then the scorecard in the shared engine, its route, the message and the tab; found that the scorecard stored with each match had lost the batting order, because `jsonb` does not keep the order of keys, and worked both scorecards out from the balls instead; the browser tests caught that five tabs were too wide at 320 px; made a test that depended on the speed of the computer certain | Approved the fields, the tab and the release |
 | 2026-12-26 | Fixed score on a phone (M7.3) | A browser test failed now and then on the live link; recorded what the browser reports on a slowed processor and found that the fixed score stayed whenever one call held two reports, because the code read the oldest; wrote a failing test, then read the newest | Approved releasing the focus fix, which this completes |
 | 2026-12-26 | Innings summary (G2) | Wrote failing tests, then the choice of highlights, the summary, its route, the message and its place on the page; let Gemini reword only around slots, so that it writes no number and no name; measured it on simulated innings and rewrote its instructions after the first run read badly; planted nine faults: two showed holes in the tests, which were closed; the first live summary was labelled as worded by an AI although nothing was changed, so such a text now counts as that of code, and the AI gets only the highlights | Approved the summary, its fields in the contract, the release, and the contract run on the live link with deleting its account |
+| 2026-12-27 | Checks on GitHub and the watch on the live link (quality limits) | Wrote both workflows and the watch, which also looks for a new ball; the first run on GitHub failed, because two tests of the live match assumed a slower machine, and they are now exact | Approved both, and that releases stay on the server so that GitHub holds no key to it |
+| 2026-12-27 | Wicket on the winning run (M2) | Saw "won by 0 wickets" on the live link; wrote a failing test over 2,000 simulated matches, which found it in 10, and changed the simulator and not the engine; searched the whole history for keys and found none | Approved the change of the rule and the release |

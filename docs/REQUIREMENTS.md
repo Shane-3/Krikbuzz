@@ -194,12 +194,12 @@ Cricket rules the engine must get right: byes and leg byes are not charged to th
 ## 5. Submission checklist
 
 - [x] Repo public and created after 21 December, with real commits on each day
-- [ ] `git log -p | grep` finds no keys; secret scanning is on; only `.env.example` is committed
+- [x] `git log -p | grep` finds no keys; secret scanning is on; only `.env.example` is committed
 - [ ] Live link works in an incognito window and on mobile data
 - [x] README.md: setup, `.env.example`, test logins, feature status, AI usage log
 - [x] ARCHITECTURE.md: diagram, data model, trade-offs
 - [x] Contract tests pass against the live link
 - [ ] Uptime monitor on `/api/health`, with alerts to Shane
 - [ ] Billing alert set; server credit checked to last past 31 January
-- [ ] Three-line summary, at most 600 characters
+- [x] Three-line summary, at most 600 characters
 - [ ] Shane can explain every module without notes

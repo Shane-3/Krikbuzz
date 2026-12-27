@@ -104,9 +104,10 @@ describe("the live match", { timeout: 40_000 }, () => {
       throw new Error("nobody is listening");
     });
     await waitFor("the failure to be reported", () => a.errors.length > 0);
-    const overs = a.published.filter((b) => b.over === 0);
-    expect(ended[0]).toBe(overs.at(-1)?.seq);
-    expect(a.published.length).toBeGreaterThan(overs.length + 5);
+    // On a fast machine the second innings has begun by now, and it has an over 0 too.
+    const first = a.published.filter((b) => b.round === 1 && b.innings === 1 && b.over === 0);
+    expect(ended[0]).toBe(first.at(-1)?.seq);
+    expect(a.published.length).toBeGreaterThan(first.length + 5);
     expect(a.errors.map(String)).toContain("Error: nobody is listening");
   });
 
@@ -182,7 +183,8 @@ describe("the live match", { timeout: 40_000 }, () => {
 
     expect(a.published.filter((b) => b.round === 2).length).toBeGreaterThan(10);
     expect(Math.max(...times.slice(1).map((time, i) => time - (times[i] ?? time)))).toBeLessThan(500);
-    expect(a.errors.map(String)).toEqual([expect.stringContaining("the disk is full")]);
+    // On a fast machine another match may have ended by now, and its removal fails too.
+    expect(new Set(a.errors.map(String))).toEqual(new Set(["error: the disk is full"]));
     expect(consecutive(await storedSeqs())).toBe(true);
   });
 });

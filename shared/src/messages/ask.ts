@@ -20,6 +20,18 @@ export const OFFERED = {
   topBowler: "Who has the most wickets?",
   needed: "How many runs are needed to win?",
   partnership: "What is the partnership now?",
+  bestPartnership: "What is the best partnership?",
   lastOver: "What happened in the last over?",
+  bestOver: "Which over had the most runs?",
+  mostSixes: "Who has hit the most sixes?",
+  extras: "How many extras have been given?",
+  atCrease: "Who is batting now?",
+  bowlingNow: "Who is bowling now?",
+  lastMatch: "Who won the last match?",
+  teams: "Which teams are playing?",
   batter: (name: string) => `How is ${name} doing?`,
+  out: (name: string) => `How did ${name} get out?`,
+  figures: (name: string) => `What are ${name}'s figures?`,
+  /** In a chase the first innings had an over of that number too. */
+  over: (number: number, innings: 1 | 2) => `What happened in over ${String(number)}${innings === 2 ? " of this innings" : ""}?`,
 } as const;

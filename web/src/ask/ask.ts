@@ -1,6 +1,5 @@
-import { EARLIER, OFFERED, surname, type Answer, type Exchange } from "@krikbuzz/shared";
+import { EARLIER, type Answer, type Exchange } from "@krikbuzz/shared";
 import { ApiError } from "../api.js";
-import type { LiveMatch } from "../live/match.js";
 import { createStore, type Store } from "../store.js";
 import { countDown } from "../wait.js";
 
@@ -73,12 +72,4 @@ function before(answers: readonly Answered[], round: number): Exchange[] {
     .filter((one) => one.round === round && one.from !== null)
     .slice(0, EARLIER.max)
     .map(({ question, answer }) => ({ question, answer: answer.slice(0, EARLIER.answer) }));
-}
-
-/** Three real questions to tap (DESIGN.md). They stay the same through an innings, so none changes under a finger. */
-export function offered(match: LiveMatch | null): string[] {
-  // The first to bat, because the names of those who are in change with every wicket.
-  const [batter] = Object.keys(match?.current.state.batters ?? {});
-  if (match === null || batter === undefined) return [OFFERED.topScorer, OFFERED.topBowler, OFFERED.lastOver];
-  return [OFFERED.topScorer, match.innings === 2 ? OFFERED.needed : OFFERED.partnership, OFFERED.batter(surname(batter))];
 }

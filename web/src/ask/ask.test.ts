@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api.js";
-import { fromSnapshot } from "../live/match.js";
-import { bowler, snapshotOf } from "../live/test-balls.js";
-import { createAsk, offered } from "./ask.js";
+import { createAsk } from "./ask.js";
 
 const answer = { answer: "Vettath has the most runs, 41 from 28 balls.", from: "the first innings, up to 12.3 overs" };
 
@@ -79,27 +77,5 @@ describe("asking", () => {
     expect(ask.get().answers).toHaveLength(20);
     ask.forget();
     expect(ask.get()).toMatchObject({ answers: [], draft: "" });
-  });
-});
-
-describe("the questions that are offered", () => {
-  it("fit the innings and name a batter of the side that is in", () => {
-    const bowl = bowler();
-    const first = [bowl(6), ...Array.from({ length: 10 }, () => bowl("W"))];
-    expect(offered(fromSnapshot(snapshotOf(first.slice(0, 3))))).toEqual(["Who has the most runs?", "What is the partnership now?", "How is A doing?"]);
-    const chase = fromSnapshot(snapshotOf([...first, bowl(1)]));
-    expect(offered(chase).slice(0, 2)).toEqual(["Who has the most runs?", "How many runs are needed to win?"]);
-    expect(offered(chase)[2]).toMatch(/^How is \w+ doing\?$/);
-  });
-
-  it("do not change while the same innings goes on, so none moves under a finger", () => {
-    const bowl = bowler();
-    const balls = [bowl(1), bowl("W"), bowl(4), bowl(3)];
-    const all = balls.map((_, i) => offered(fromSnapshot(snapshotOf(balls.slice(0, i + 1)))).join());
-    expect(new Set(all).size).toBe(1);
-  });
-
-  it("are there before the match has loaded", () => {
-    expect(offered(null)).toEqual(["Who has the most runs?", "Who has the most wickets?", "What happened in the last over?"]);
   });
 });

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { LiveMatch } from "../live/match.js";
 import { useStore } from "../store.js";
 import { TextBox } from "../TextBox.js";
-import { offered, type AskState } from "./ask.js";
+import type { AskState } from "./ask.js";
+import { offered } from "./offered.js";
 import { createVoice, MAX_CHARACTERS, recognitionOf, type RecognitionMaker, type VoiceState } from "./voice.js";
 
 const Recognition = recognitionOf(globalThis);
@@ -56,8 +57,9 @@ export function AskPanel({ ask: { answers, draft, asking, problem, waitS }, matc
       <h3 className="mt-5">{shown.length === 0 && asking === null ? "Or tap one of these" : "Ask another"}</h3>
       {/* Bands to tap, as in the prediction game: square, in Screen, with a gap of 2 px. */}
       <ul className="mt-1 space-y-0.5">
-        {offered(match).map((question) => (
-          <li key={question}>
+        {offered(match, shown.map(({ question }) => question)).map((question, i) => (
+          // By its place, so that a new question leaves the keyboard focus where it is.
+          <li key={i}>
             <button
               type="button"
               aria-disabled={busy}

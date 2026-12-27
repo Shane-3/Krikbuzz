@@ -124,7 +124,7 @@ describe("the scorecard", () => {
 describe("Ask", () => {
   it("offers three questions, and says where the numbers come from", () => {
     const text = read({ match: played(4) });
-    for (const part of ["Or tap one of these", "Who has the most runs?", "What is the partnership now?", "How is A doing?", "An AI reads it. The answer is counted from the balls."]) expect(text).toContain(part);
+    for (const part of ["Or tap one of these", "Who is batting now?", "Who is bowling now?", "Which teams are playing?", "An AI reads it. The answer is counted from the balls."]) expect(text).toContain(part);
   });
 
   it("shows an answer with the overs it was worked out from, and a refusal without", () => {

@@ -85,15 +85,25 @@ describe("the rules for common questions", () => {
   });
 
   it("know every question that the page offers, so those work without an AI", () => {
-    const { batter, ...fixed } = OFFERED;
+    const { batter, out, figures, over, ...fixed } = OFFERED;
     expect(Object.entries(fixed).map(([key, text]) => [key, matchRule(text)])).toEqual([
       ["topScorer", "top_scorer"],
       ["topBowler", "top_bowler"],
       ["needed", "needed"],
       ["partnership", "partnership"],
+      ["bestPartnership", "best_partnership"],
       ["lastOver", "last_over"],
+      ["bestOver", "best_over"],
+      ["mostSixes", "most_sixes"],
+      ["extras", "extras"],
+      ["atCrease", "at_crease"],
+      ["bowlingNow", "bowling_now"],
+      ["lastMatch", "result"],
+      ["teams", "teams"],
     ]);
-    expect(matchRule(batter("Sahasrabudhe"))).toBe("player");
+    expect([batter, out, figures].map((ask) => matchRule(ask("Sahasrabudhe")))).toEqual(["player", "player", "player"]);
+    expect([over(7, 1), over(7, 2)].map(matchRule)).toEqual(["over", "over"]);
+    expect(readDetails(over(7, 2))).toEqual({ ...none, over: 7, innings: "this" });
   });
 
   it.each([

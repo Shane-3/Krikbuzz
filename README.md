@@ -33,7 +33,7 @@ State on 26 December 2026.
 - The commentary check finds wrong names and numbers. It does not find a wrong shot or praise that a ball did not deserve.
 - The abuse filter reads chat, not the names of accounts.
 - The match runs on one server. If the machine fails, the match stops until it is back, and the daily backups are on the same machine.
-- The server builds each release itself. There is no automatic build or deployment on GitHub yet, and nothing outside the server watches it.
+- GitHub checks every push, but a release is made by hand on the server. The watch on the live link runs about every 15 minutes, and GitHub may start it late, so a short failure can go unseen.
 
 ## Test logins
 

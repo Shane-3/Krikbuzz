@@ -293,9 +293,11 @@ The usual free tiers were checked against this workload and do not hold until 31
 
 **Fallbacks:** first, the Google Cloud trial ($300 for 90 days, first-time customers only), which runs the same Docker Compose setup. Second, a Render paid web service ($7) and paid PostgreSQL ($6), about $13 a month. This runs one app instance, and G1 is then shown with Docker Compose locally.
 
-Release: GitHub Actions runs the tests, builds an image and pushes it; the server pulls it and restarts app 1, then app 2. Fans reconnect and replay, so a release loses no balls.
+Checks: on every push, GitHub Actions runs types, lint, all tests and the browser tests (`.github/workflows/check.yml`).
 
-Unattended until 31 January: `restart: unless-stopped`, health checks, log rotation, nightly `pg_dump`, an outside uptime monitor, and a billing alert.
+Release: `git pull && sh deploy/release.sh` on the server, which builds the image there and restarts app 1, then app 2. Fans reconnect and replay, so a release loses no balls. GitHub does not release, because it would need a key to the server, and SSH is open to one address only. The cost is that a person must do it, and look at the checks first.
+
+Unattended until 31 January: `restart: unless-stopped`, health checks, log rotation, nightly `pg_dump`, a monitor outside the server, and a billing alert. The monitor is `.github/workflows/watch.yml`: about every 15 minutes it asks for the health, the page and a new ball, because the app can answer while the match stands still. After three failed tries GitHub sends an email. GitHub may start it late, and stops it after 60 days without a commit, which is after 31 January.
 
 ## 10. What breaks first at 100,000 fans
 

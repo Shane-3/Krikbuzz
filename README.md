@@ -25,7 +25,7 @@ State on 27 December 2026.
 | Scorecard | Built | This match and the last one; a test counts two matches by hand from the published balls and compares every figure |
 | B1 Offline scorecard, and a page that can be installed | Built | Tests in Chrome open the page with no network, and replace a kept page by a new version |
 | B2 Ask by voice | Built, partly checked | Tests in Chrome with a stand-in for the speech service. Not yet tried with a real voice |
-| B3 Notifications for wickets | Built, partly checked | Tests with a stand-in for the push service. With the real one of Microsoft, Edge on Windows showed a wicket 0.7 s after the ball. Not yet tried on a phone |
+| B3 Notifications for wickets | Built, partly checked | Tests with a stand-in for the push service. On the live link, Chrome and Edge on Windows showed real wickets, through the services of Google and Microsoft. Not yet tried on a phone |
 
 ## Known limits
 

@@ -181,7 +181,7 @@ Cricket rules the engine must get right: byes and leg byes are not charged to th
 | G2 | Summary with exactly 3 highlights when an innings ends, checked like commentary | unit; soak |
 | B1 | PWA opens the last scorecard with no network, showing how old it is. The network is always tried first, so nobody stays on an old version | Playwright offline |
 | B2 | Ask by voice, with the answer read aloud; the button is hidden where the browser has no support | Playwright with a stand-in for the speech service; manual on Chrome for Android |
-| B3 | Push for wickets, only after the fan asks for it, and for the match in play only | integration with a stand-in for the push service; run once with the real one of Microsoft; manual on Android |
+| B3 | Push for wickets, only after the fan asks for it, and for the match in play only | integration with a stand-in for the push service; run with those of Google and Microsoft on the live link; manual on Android |
 
 ## 4. Quality limits
 
